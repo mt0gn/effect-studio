@@ -18,3 +18,9 @@ for(const f of thermalStyles){
   })
 }
 effects.push(...thermalStyles)
+
+effects.splice(3,0,
+  {name:'Night Film',night:true,tint:'#86ff99',values:[33,10,42,92]},
+  {name:'Night Glow',night:true,tint:'#31ff28',values:[30,28,69,43]},
+  {name:'Halftone',dots:true,values:[28,19,0,16]})
+effects.push({name:'Original',raw:true,values:[25,0,0,0]})

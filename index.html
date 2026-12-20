@@ -44,6 +44,18 @@ p{color:#a3a5ac;font-size:12px;line-height:1.6}
 #undo{flex:none}
 #thermal label{margin-top:14px}
 @media(max-width:780px){section{position:sticky;top:0;z-index:2;background-color:#111214;height:43dvh}aside{overflow:visible}}
+
+nav{position:sticky;top:-26px;z-index:3;display:flex;background:#191a1c;padding:12px 0;margin:-14px 0 12px;gap:6px}
+nav button,#shapes button{flex:1;background:#232426;color:#bbc0c4}
+nav [aria-pressed=true],#shapes [aria-pressed=true]{color:var(--mint);border-color:#54b98c;background:#20342c}
+#shapes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:16px}
+#shapes button{flex-direction:column;font-size:12px;padding:10px 0}
+#shapes svg{width:36px;height:36px}
+select{padding:7px;background:#27282b;border:1px solid #414246;border-radius:6px}
+#swatches{display:flex;gap:8px;margin-top:10px}
+#swatches button{width:26px;height:26px;border-radius:50%;padding:0}
+#stickers h2{font-size:15px}
+@media(max-width:780px){nav{top:43dvh}#list canvas{max-height:74px}}
 </style>
 <header><svg viewBox="0 0 32 32"><path d="M16 0v32M0 16h32M5 5l22 22M5 27L27 5"/></svg><strong>Effect Studio</strong>
 <input hidden type=file id=file accept="image/jpeg,image/png,image/webp,image/avif">
@@ -52,17 +64,25 @@ p{color:#a3a5ac;font-size:12px;line-height:1.6}
 <main><section><div class=row><span class=meta id=info></span><button id=compare aria-pressed=false><svg viewBox="0 0 24 24"><path d="M2 5h20v14H2zM12 2v20" /><path fill="currentColor" d="M3 6h8v12H3z"/></svg>원본 보기</button></div>
 <div id=stage><canvas id=view></canvas></div>
 <footer><span id=status>샘플 사진</span><span>사진 드롭 또는 Ctrl + V</span></footer></section>
-<aside><h2>효과</h2><div id=list></div><hr>
-<div class=row><h2>세부 조정</h2><button id=reset>↺ 초기화</button></div>
+<aside><nav><button id=fxTab aria-pressed=true>효과</button><button id=stTab aria-pressed=false>스티커</button></nav>
+<div id=fx><h2>효과</h2><div id=list></div><hr>
+<div id=adjust><div class=row><h2>세부 조정</h2><button id=reset>↺ 초기화</button></div>
 <div id=thermal hidden>
 <div id=ramp></div><div class="row meta"><span>저온</span><span>고온</span></div>
-<div id=tools><button>중심 이동</button><button>가열</button><button>냉각</button><button>조준선</button></div>
+<div id=tools><button>중심 이동</button><button>가열</button><button>냉각</button></div>
 <p id=hint></p><div id=heatParams></div>
-<div class=row><label><input id=hud type=checkbox> 스캔 프레임</label><button id=undo>획 취소</button></div><hr></div>
-<div id=controls></div><hr>
-<div class=row><h2>십자선</h2><input type=checkbox checked id=mark aria-label="십자선 표시"></div>
-<div id=options><p>열화상에서는 조준선을 선택한 뒤 드래그하세요. 그 외에는 사진 위에서 바로 옮길 수 있습니다.</p>
-<label class=row>색상<input type=color value="#21ff9c" id=ink></label></div>
-</aside></main><script src="sample.js"></script><script src="effects.js?v=2"></script><script src="app.js?v=2"></script></html>
+<div class=row><button id=undo>획 취소</button></div><hr></div>
+
+<div id=night hidden><label class=row>야간 투시 색상<input type=color id=tint></label><div id=swatches></div></div>
+<div id=dots hidden></div>
+<div id=controls></div></div></div>
+<div id=stickers hidden>
+<div class=row><h2>십자선</h2><button id=clear>모두 끄기</button></div>
+<div id=shapes></div>
+<label class=row>스캔 프레임<select id=hud><option value="">없음</option><option value=scan>IR 카메라</option><option value=grid>눈금 프레임</option></select></label>
+<p>사진을 드래그해 스티커를 옮기세요. 효과를 변경해도 설정이 유지됩니다.</p>
+<div id=options><label class=row>색상<input type=color value="#21ff9c" id=ink></label>
+<div id=inks></div></div>
+</div></aside></main><script src="sample.js"></script><script src="effects.js?v=3"></script><script src="app.js?v=3"></script></html>
 
 
