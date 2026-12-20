@@ -30,6 +30,7 @@ const shapes=[
 ]
 let editing=false
 function tab(on){
+  $('colorCursor').hidden=true
   editing=on
   $('fx').hidden=!!on;$('stickers').hidden=on!==true
   $('regions').hidden=on!=='region'
@@ -191,6 +192,11 @@ async function loadPhoto(file){
     const img=new Image()
     img.src=file?URL.createObjectURL(file):sample
     try{await img.decode()}finally{if(file)URL.revokeObjectURL(img.src)}
+    for(const b of boxes)if(b.circle){
+      const d=Math.min(b.w*view.width,b.h*view.height)/Math.min(view.width,view.height)*Math.min(img.width,img.height)
+      b.w=d/img.width;b.h=d/img.height
+      b.x=Math.min(1-b.w,b.x);b.y=Math.min(1-b.h,b.y)
+    }
     photo=img;setupHeat(effects[active],false)
     $('info').textContent=img.width+' × '+img.height+' px'
     $('status').textContent=file?file.name.slice(0,20):'샘플 사진'

@@ -18,13 +18,21 @@ function boxUI(){
   const b=boxes[boxIndex]
   $('boxCount').textContent='색상 영역 '+boxes.length+'개'
   $('boxActions').hidden=$('clearRegion').hidden=!b
-  $('drawRegion').textContent=drawing?'그리기 취소':'직접 그리기'
-  $('regionList').replaceChildren(...boxes.map((v,i)=>new Option('영역 '+(i+1)+' · '+$('regionMode').querySelector('[value='+v.mode+']').textContent,i)))
+  $('drawRegion').textContent=drawing?'그리기 취소':'사각형 직접 그리기'
+  $('regionList').replaceChildren(...boxes.map((v,i)=>new Option((v.pathList?'브러시 ':v.circle?'원형 ':'사각형 ')+(i+1)+' · '+$('regionMode').querySelector('[value='+v.mode+']').textContent,i)))
   $('regionList').selectedIndex=boxIndex
   $('regionOptions').hidden=$('deleteRegion').disabled=$('duplicateRegion').disabled=$('clearRegion').disabled=!b
   $('undoRegion').disabled=!boxHistory.length
   $('drawRegion').setAttribute('aria-pressed',drawing)
   $('regionHint').textContent=drawing?'사진에서 대각선으로 드래그해 사각형을 만드세요.':b?'박스를 끌어 이동하고 모서리를 끌어 크기를 바꾸세요. 더 필요하면 한 개씩 추가하세요.':'사진 전체에만 적용 중입니다. 영역을 추가하면 그 안의 색을 따로 바꿀 수 있어요.'
+  $('colorCursor').hidden=true
+  $('paintPanel').hidden=!b?.pathList
+  $('regionBorder').parentNode.hidden=!!b?.pathList
+  $('duplicateRegion').hidden=!!b?.pathList
+  if(b&&!drawing){
+    if(b.pathList)$('regionHint').textContent='사진 위에 칠하세요. 지우개로 이번 영역만 지울 수 있어요.'
+    if(b.circle)$('regionHint').textContent='원을 끌어 옮기고 네 모서리의 흰 점으로 크기를 조절하세요.'
+  }
   if(b){
     for(const [id,k] of Object.entries(boxFields))$(id).value=b[k]
     $('darkRow').hidden=b.mode!=='duotone'
@@ -37,11 +45,21 @@ function boxUI(){
 function initRegions(){
   $('regionTab').onclick=()=>tab('region')
   $('backgroundMode').onchange=repaintBoxes
-  $('addRegion').onclick=()=>{
+  initColorBrush()
+  for(const id of ['addRegion','addCircle','addBrush'])$(id).onclick=()=>{
     saveBoxes()
     const i=boxes.length
     const [x,y]=[[.32,.32],[.08,.1],[.57,.55],[.55,.08],[.09,.56]][i%5]
     const b=newBox(x,y,.34,.32)
+    if(id==='addCircle'){
+      const d=Math.min(view.width,view.height)*.36
+      b.circle=true;b.w=d/view.width;b.h=d/view.height
+      b.x=x+.17-b.w/2;b.y=y+.16-b.h/2
+    }
+    if(id==='addBrush'){
+      Object.assign(b,{x:0,y:0,w:1,h:1,pathList:[]})
+      setEraser(false)
+    }
     if($('backgroundMode').value==='source'||($('backgroundMode').value==='effect'&&effects[active].raw))b.mode='invert'
     boxIndex=boxes.push(b)-1
     drawing=false;boxUI()
@@ -83,6 +101,19 @@ function initRegions(){
   boxUI()
 }
 function moveRegion(x,y,start){
+  const target=boxes[boxIndex]
+  if(target?.pathList&&!drawing){
+    if(start){
+      saveBoxes()
+      gesture={stroke:{erase:erasing,size:+colorSize.value,soft:+colorSoft.value,pts:[]}}
+      target.pathList.push(gesture.stroke)
+    }
+    if(!gesture?.stroke)return
+    gesture.stroke.pts.push([x,y])
+    showColorCursor(x,y)
+    queueBrushPaint()
+    return
+  }
   if(start){
     const b=boxes[boxIndex]
     const dx=13/view.clientWidth,dy=13/view.clientHeight
@@ -94,7 +125,7 @@ function moveRegion(x,y,start){
       saveBoxes()
       gesture={x:x<b.x+b.w/2?b.x+b.w:b.x,y:y<b.y+b.h/2?b.y+b.h:b.y}
     }else{
-      const i=boxes.findLastIndex(r=>x>=r.x&&y>=r.y&&x<=r.x+r.w&&y<=r.y+r.h)
+      const i=boxes.findLastIndex(r=>!r.pathList&&(r.circle?Math.hypot((x-r.x)/r.w-.5,(y-r.y)/r.h-.5)<=.5:x>=r.x&&y>=r.y&&x<=r.x+r.w&&y<=r.y+r.h))
       if(i<0)return
       saveBoxes();boxIndex=i;gesture={move:true,x:x-boxes[i].x,y:y-boxes[i].y}
       boxUI()
@@ -106,7 +137,12 @@ function moveRegion(x,y,start){
   if(g.move){
     b.x=Math.min(1-b.w,unit(x-g.x));b.y=Math.min(1-b.h,unit(y-g.y))
   }else{
-    b.w=Math.max(.015,Math.abs(x-g.x));b.h=Math.max(.015,Math.abs(y-g.y))
+    if(b.circle){
+      const d=Math.min(view.width,view.height,Math.max(8,Math.abs(x-g.x)*view.width,Math.abs(y-g.y)*view.height))
+      b.w=d/view.width;b.h=d/view.height
+    }else{
+      b.w=Math.max(.015,Math.abs(x-g.x));b.h=Math.max(.015,Math.abs(y-g.y))
+    }
     b.x=Math.min(1-b.w,x<g.x?Math.max(0,g.x-b.w):g.x)
     b.y=Math.min(1-b.h,y<g.y?Math.max(0,g.y-b.h):g.y)
   }
@@ -114,14 +150,16 @@ function moveRegion(x,y,start){
 }
 function finishRegion(){
   if(!gesture)return
+  if(gesture.stroke){gesture=null;paint();return}
   if(gesture.create&&!boxes[boxIndex].w)boxes[boxIndex]=newBox(Math.min(.7,unit(gesture.x-.15)),Math.min(.7,unit(gesture.y-.15)),.3,.3)
   drawing=false;gesture=null;boxUI()
 }
 function regionGuides(){
-  if(original||editing!=='region'||drawing||!boxes.length)return
+  if(original||editing!=='region'||drawing||!boxes.length||boxes[boxIndex].pathList)return
   const g=view.getContext('2d'),b=boxes[boxIndex],w=view.width,h=view.height,k=w/view.clientWidth
   g.save();g.strokeStyle='#53ffb7';g.lineWidth=k;g.setLineDash([5*k,4*k])
-  g.strokeRect(b.x*w,b.y*h,b.w*w,b.h*h)
+  if(b.circle){g.beginPath();g.ellipse((b.x+b.w/2)*w,(b.y+b.h/2)*h,b.w*w/2,b.h*h/2,0,0,Math.PI*2);g.stroke()}
+  else g.strokeRect(b.x*w,b.y*h,b.w*w,b.h*h)
   g.setLineDash([]);g.fillStyle='white';g.strokeStyle='#121212'
   for(const x of [b.x,b.x+b.w])for(const y of [b.y,b.y+b.h]){
     g.fillRect(x*w-4*k,y*h-4*k,8*k,8*k);g.strokeRect(x*w-4*k,y*h-4*k,8*k,8*k)
@@ -168,14 +206,19 @@ function drawRegions(canvas){
     if(!b.w||!b.h)continue
     const x=Math.round(b.x*w),y=Math.round(b.y*h)
     const W=Math.max(1,Math.round(b.w*w)),H=Math.max(1,Math.round(b.h*h))
-    const patch=makeLayer(W,H),p=patch.getContext('2d',{willReadFrequently:true})
+    if(b.pathList){drawBrushArea(g,b,W,H,canvas===view);continue}
+    const patch=makeLayer(W,H),p=patch.getContext('2d')
     const z=b.zoom/100
     if(z===1)p.drawImage(photo,-x,-y,w,h)
     else p.drawImage(photo,(b.x+b.w*(1-1/z)/2)*photo.width,(b.y+b.h*(1-1/z)/2)*photo.height,b.w*photo.width/z,b.h*photo.height/z,0,0,W,H)
     mapColors(p,b.mode,b)
-    g.save();g.globalAlpha=b.mix/100;g.drawImage(patch,x,y)
+    g.save();g.globalAlpha=b.mix/100
+    if(b.circle){
+      g.beginPath();g.ellipse(x+W/2,y+H/2,W/2,H/2,0,0,Math.PI*2)
+      g.save();g.clip();g.drawImage(patch,x,y);g.restore()
+    }else g.drawImage(patch,x,y)
     g.strokeStyle='#fff';g.lineWidth=s*.0015
-    if(b.border!=='none')g.strokeRect(x,y,W,H)
+    if(b.border!=='none'){if(b.circle)g.stroke();else g.strokeRect(x,y,W,H)}
     if(b.border==='cross'){
       const r=s*.015
       g.beginPath()
@@ -193,3 +236,85 @@ function drawRegions(canvas){
     g.restore()
   }
 }
+
+let colorSize,colorSoft,erasing=false,brushFrame
+const colorCache=new WeakMap()
+function queueBrushPaint(){
+  cancelAnimationFrame(brushFrame)
+  brushFrame=requestAnimationFrame(paint)
+}
+function setEraser(value){
+  erasing=value
+  $('paintColor').setAttribute('aria-pressed',!value)
+  $('eraseColor').setAttribute('aria-pressed',value)
+  $('colorCursor').classList.toggle('erase',value)
+}
+function showColorCursor(x,y){
+  const el=$('colorCursor')
+  el.hidden=original||editing!=='region'||drawing||!boxes[boxIndex]?.pathList
+  if(el.hidden)return
+  const b=view.getBoundingClientRect(),s=$('stage').getBoundingClientRect()
+  el.style.left=b.left-s.left+x*b.width+'px'
+  el.style.top=b.top-s.top+y*b.height+'px'
+  el.style.width=el.style.height=Math.min(b.width,b.height)*colorSize.value/100+'px'
+}
+function initColorBrush(){
+  colorSize=slider('paintPanel','브러시 크기',70,1)
+  colorSoft=slider('paintPanel','가장자리 부드러움')
+  setRange(colorSize,14);setRange(colorSoft,18)
+  for(const el of [colorSize,colorSoft]){
+    el.oninput=()=>{setRange(el,el.value);showColorCursor(.5,.5)}
+    el.onchange=()=>{$('colorCursor').hidden=true}
+  }
+  $('paintColor').onclick=()=>setEraser(false)
+  $('eraseColor').onclick=()=>setEraser(true)
+  view.addEventListener('pointermove',e=>{
+    const r=view.getBoundingClientRect()
+    showColorCursor((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)
+  })
+  for(const ev of ['pointerleave','pointerup','pointercancel'])view.addEventListener(ev,e=>{
+    if(ev!=='pointerup'||e.pointerType!=='mouse')$('colorCursor').hidden=true
+  })
+}
+function applyColorStroke(ctx,stroke){
+  const {width:w,height:h}=ctx.canvas
+  const diameter=Math.min(w,h)*stroke.size/100,soft=stroke.soft/100
+  ctx.save()
+  ctx.lineJoin=ctx.lineCap='round'
+  ctx.lineWidth=diameter*(1-.45*soft)
+  if(soft)ctx.filter='blur('+diameter*soft*.14+'px)'
+  if(stroke.erase)ctx.globalCompositeOperation='destination-out'
+  ctx.beginPath()
+  for(const [x,y] of stroke.pts)ctx.lineTo(x*w,y*h)
+  const [x,y]=stroke.pts.at(-1)
+  ctx.lineTo(x*w+.01,y*h);ctx.stroke()
+  ctx.restore()
+}
+function drawBrushArea(g,b,w,h,preview){
+  if(!b.pathList.length)return
+  let cache=preview&&colorCache.get(b)
+  if(!cache||cache.photo!==photo||cache.mask.width!==w||cache.mask.height!==h){
+    cache={photo,mask:makeLayer(w,h),done:0}
+    if(preview)colorCache.set(b,cache)
+  }
+  const key=[b.mode,b.dark,b.light,b.zoom,b.wave].join()
+  if(cache.key!==key){
+    const source=makeLayer(w,h),p=source.getContext('2d')
+    const z=b.zoom/100
+    p.drawImage(photo,(1-z)*w/2,(1-z)*h/2,w*z,h*z)
+    mapColors(p,b.mode,b)
+    cache.key=key;cache.source=source
+  }
+  const mask=cache.mask.getContext('2d')
+  const activeStroke=gesture?.stroke
+  while(cache.done<b.pathList.length&&b.pathList[cache.done]!==activeStroke){
+    applyColorStroke(mask,b.pathList[cache.done++])
+  }
+  const result=makeLayer(w,h),p=result.getContext('2d')
+  p.drawImage(cache.mask,0,0)
+  if(cache.done<b.pathList.length)applyColorStroke(p,activeStroke)
+  p.globalCompositeOperation='source-in'
+  p.drawImage(cache.source,0,0)
+  g.save();g.globalAlpha=b.mix/100;g.drawImage(result,0,0);g.restore()
+}
+

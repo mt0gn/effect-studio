@@ -96,13 +96,21 @@ nav button{padding:10px 3px;white-space:nowrap}
 #cyan i{background:linear-gradient(115deg,#ee152e 50%,#00ffff 50%)}
 #boxActions select{min-width:0}
 #regions #regionMode{max-width:56%}
+
+#regionKinds,#paintPanel .row{gap:5px}
+#regionKinds button,#paintPanel button{flex:1;padding:10px 3px;white-space:nowrap}
+#regionKinds button{background:#263833;border-color:#407660;color:var(--mint)}
+#paintPanel [aria-pressed=true]{background:var(--mint);color:#111}
+#regions #drawRegion{margin-top:10px;width:100%}
+#colorCursor{pointer-events:none;position:absolute;border:1px solid white;box-shadow:0 0 0 1px #111;border-radius:50%;transform:translate(-50%,-50%)}
+#colorCursor.erase{border-style:dashed}
 </style>
 <header><img src="studio-180.png" alt="" width="42" height="42"><strong>Effect Studio</strong>
 <input hidden type=file id=file accept="image/jpeg,image/png,image/webp,image/avif">
 <button id=openFile><svg viewBox="0 0 24 24"><path d="M12 16V3m-6 6 6-6 6 6M3 15v6h18v-6"/></svg>사진 열기</button>
 <button id=save><svg viewBox="0 0 24 24"><path d="M12 3v13m-6-6 6 6 6-6M3 15v6h18v-6"/></svg>PNG 저장</button></header>
 <main><section><div class=row><span class=meta id=info></span><button id=compare aria-pressed=false><svg viewBox="0 0 24 24"><path d="M2 5h20v14H2zM12 2v20" /><path fill="currentColor" d="M3 6h8v12H3z"/></svg>원본 보기</button></div>
-<div id=stage><canvas id=view></canvas><div id=cursor hidden><i></i></div></div>
+<div id=stage><canvas id=view></canvas><div id=colorCursor hidden></div><div id=cursor hidden><i></i></div></div>
 <footer><span id=status>샘플 사진</span><span>사진 드롭 또는 Ctrl + V</span></footer></section>
 <aside><nav><button id=fxTab aria-pressed=true>효과</button><button id=regionTab aria-pressed=false>색상 영역</button><button id=stTab aria-pressed=false>스티커</button></nav>
 <div id=fx><h2>효과</h2><div id=list></div><hr>
@@ -128,13 +136,15 @@ nav button{padding:10px 3px;white-space:nowrap}
 <label class=row>전체 사진<select id=backgroundMode><option value="effect">현재 효과</option><option value="source">원본</option><option value="gray">흑백</option><option value="negative">흑백 반전</option><option value="invert">색 반전</option></select></label>
 <hr>
 <div class=row><h2 id=boxCount>색상 영역 0개</h2><button id=undoRegion>실행 취소</button></div>
-<div class=row><button id=addRegion>＋ 영역 1개 추가</button><button id=drawRegion>직접 그리기</button></div>
+<div class=row id=regionKinds><button id=addRegion>＋ 사각형</button><button id=addCircle>＋ 원형</button><button id=addBrush>＋ 브러시</button></div>
+<button id=drawRegion>사각형 직접 그리기</button>
 <p id=regionHint></p>
 <div class=row id=boxActions><select id=regionList aria-label="영역 목록"></select><button id=duplicateRegion>복제</button><button id=deleteRegion>삭제</button></div>
 <div id=regionOptions>
 <label class=row>선택 영역 효과<select id=regionMode><option value=source>원본 색 유지</option><option value=invert>색 반전</option><option value=gray>흑백</option><option value=negative>흑백 반전</option><option value=tone>한 가지 색 입히기</option><option value=duotone>두 색으로 표현</option></select></label>
 <label class=row id=darkRow>어두운 부분<input type=color id=darkColor></label>
 <label class=row id=lightRow>밝은 부분<input type=color id=lightColor></label>
+<div id=paintPanel hidden><div class=row><button id=paintColor>칠하기</button><button id=eraseColor>지우개</button></div></div>
 <label class=row>프레임<select id=regionBorder><option value=none>없음</option><option value=line>가는 선</option><option value=cross>모서리 십자</option><option value=label>하단 라벨</option></select></label>
 <input id=regionText placeholder="라벨 입력" maxlength=60>
 </div>
@@ -159,4 +169,4 @@ nav button{padding:10px 3px;white-space:nowrap}
 <label class=row id=lineStyle>테두리<select id=dash><option value="">실선</option><option value="dot">점선</option></select></label>
 <label class=row>색상<input type=color value="#21ff9c" id=ink></label>
 <div id=inks></div></div>
-</div></aside></main><script src="sample.js"></script><script src="effects.js?v=6"></script><script src="stickers.js?v=6"></script><script src="heat.js?v=6"></script><script src="regions.js?v=7"></script><script src="app.js?v=6"></script></html>
+</div></aside></main><script src="sample.js"></script><script src="effects.js?v=6"></script><script src="stickers.js?v=6"></script><script src="heat.js?v=6"></script><script src="regions.js?v=8"></script><script src="app.js?v=8"></script></html>
