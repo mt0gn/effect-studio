@@ -69,22 +69,36 @@ summary{cursor:pointer;padding:10px 0;color:#ddd}
 #layers [aria-pressed=true]{background:#20342c;border-color:#54b98c}
 #caption{display:block;cursor:text;width:100%;margin-top:8px;padding:9px;border:1px solid #454547;border-radius:5px;background:#111}
 #actions button{flex:1}button:disabled{opacity:.45;cursor:default}
+
+#cursor,#cursor i{position:absolute;pointer-events:none;border-radius:50%;transform:translate(-50%,-50%);border:1px solid white;box-shadow:0 0 0 1px #111b;box-sizing:border-box}
+#cursor i{left:50%;top:50%;border-style:dashed}
+#cursor{z-index:1}
+#pointsPanel button,#thermal .row button{padding:8px;font-size:12px}
+#pointList{flex:1;min-width:0}
+#thermal .row{margin-top:10px}
+#scopeTip,#hint{margin:8px 0}
 </style>
 <header><svg viewBox="0 0 32 32"><path d="M16 0v32M0 16h32M5 5l22 22M5 27L27 5"/></svg><strong>Effect Studio</strong>
 <input hidden type=file id=file accept="image/jpeg,image/png,image/webp,image/avif">
 <button id=openFile><svg viewBox="0 0 24 24"><path d="M12 16V3m-6 6 6-6 6 6M3 15v6h18v-6"/></svg>사진 열기</button>
 <button id=save><svg viewBox="0 0 24 24"><path d="M12 3v13m-6-6 6 6 6-6M3 15v6h18v-6"/></svg>PNG 저장</button></header>
 <main><section><div class=row><span class=meta id=info></span><button id=compare aria-pressed=false><svg viewBox="0 0 24 24"><path d="M2 5h20v14H2zM12 2v20" /><path fill="currentColor" d="M3 6h8v12H3z"/></svg>원본 보기</button></div>
-<div id=stage><canvas id=view></canvas></div>
+<div id=stage><canvas id=view></canvas><div id=cursor hidden><i></i></div></div>
 <footer><span id=status>샘플 사진</span><span>사진 드롭 또는 Ctrl + V</span></footer></section>
 <aside><nav><button id=fxTab aria-pressed=true>효과</button><button id=stTab aria-pressed=false>스티커</button></nav>
 <div id=fx><h2>효과</h2><div id=list></div><hr>
 <div id=adjust><div class=row><h2>세부 조정</h2><button id=reset>↺ 초기화</button></div>
 <div id=thermal hidden>
 <div id=ramp></div><div class="row meta"><span>저온</span><span>고온</span></div>
-<div id=tools><button>중심 이동</button><button>가열</button><button>냉각</button></div>
-<p id=hint></p><div id=heatParams></div>
-<div class=row><button id=undo>획 취소</button></div><hr></div>
+
+<label class=row>노출·대비 범위<select id=scope><option value=local>열 영역만</option><option value=global>사진 전체</option></select></label>
+<p id=scopeTip></p>
+<div id=tools><button>포인트</button><button>가열</button><button>냉각</button><button>지우개</button></div>
+<p id=hint></p>
+<div id=pointsPanel><div class=row><select id=pointList aria-label="온도 포인트"></select><button id=addPoint>＋ 추가</button><button id=delPoint>삭제</button></div>
+<div id=pointParams></div></div><div id=brushParams hidden></div>
+<div class=row><label><input id=showPts type=checkbox checked> 포인트 표시</label><button id=undo>실행 취소</button></div>
+<div id=heatParams></div><hr></div>
 
 <div id=night hidden><label class=row>야간 투시 색상<input type=color id=tint></label><div id=swatches></div></div>
 <div id=dots hidden></div>
@@ -103,6 +117,6 @@ summary{cursor:pointer;padding:10px 0;color:#ddd}
 <label class=row id=lineStyle>테두리<select id=dash><option value="">실선</option><option value="dot">점선</option></select></label>
 <label class=row>색상<input type=color value="#21ff9c" id=ink></label>
 <div id=inks></div></div>
-</div></aside></main><script src="sample.js"></script><script src="effects.js?v=4"></script><script src="stickers.js?v=4"></script><script src="app.js?v=4"></script></html>
+</div></aside></main><script src="sample.js"></script><script src="effects.js?v=5"></script><script src="stickers.js?v=5"></script><script src="heat.js?v=5"></script><script src="app.js?v=5"></script></html>
 
 

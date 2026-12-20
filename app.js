@@ -50,34 +50,9 @@ for(const [parent,id] of [['swatches','tint'],['inks','ink']]){
     $(parent).append(b)
   }
 }
-let hx=.5,hy=.5,mode=0,strokes=[]
-const params=['온도 기준','중심 반경','중심 강도','픽셀 크기'].map((n,i)=>slider('heatParams',n,i===3?20:100,i===1?5:0))
-const brush=slider('heatParams','브러시 크기',50,1)
-function tool(m){
-  mode=m
-
-  Array.from($('tools').children).forEach((b,i)=>b.setAttribute('aria-pressed',m===i))
-  $('hint').textContent=['사진을 눌러 열의 중심을 옮기세요. 온도 기준을 낮추면 더 넓은 영역이 고온 색으로 바뀝니다.','뜨겁게 표현할 부분을 칠하세요.','차갑게 표현할 부분을 칠하세요.'][m]
-  brush.parentNode.hidden=m!==1&&m!==2
-}
-Array.from($('tools').children).forEach((b,i)=>b.onclick=()=>tool(i))
-$('undo').onclick=()=>{strokes.pop();schedule()}
-
-function setupHeat(f,keep){
-  $('thermal').hidden=!f.lut
-  if(!keep){hx=hy=.5;strokes=[]}
-  if(!f.lut)return
-  tool(0)
-
-  $('ramp').style.background='linear-gradient(to right,'+f.colors.map(c=>'#'+c).join(',')+')'
-  ;[...params,brush].forEach((el,i)=>{
-    el.value=[...f.settings,12][i]
-    el.parentNode.firstElementChild.value=el.value
-  })
-}
 function colorHeat(ctx,w,h,f,values,thumb){
-  const [threshold,radius,power,pixel]=thumb?f.settings:params.map(el=>+el.value)
-  const scale=Math.min(1,(pixel?1000/pixel:1600)/Math.min(w,h),2400/Math.max(w,h))
+  const threshold=thumb?f.settings[0]:+thresholdEl.value, pixel=thumb?f.settings[3]:+pixels.value
+  const scale=Math.min(1,(pixel?1000/pixel:1600)/Math.min(w,h),(heatDragging&&ctx.canvas===base?760:2400)/Math.max(w,h))
   const layer=document.createElement('canvas')
   const W=layer.width=Math.max(1,Math.round(w*scale)),H=layer.height=Math.max(1,Math.round(h*scale))
   const s=Math.min(W,H),g=layer.getContext('2d',{willReadFrequently:true})
@@ -87,36 +62,22 @@ function colorHeat(ctx,w,h,f,values,thumb){
   g.drawImage(layer,0,0)
   g.filter='none'
   const frame=g.getImageData(0,0,W,H),d=frame.data
-  let mask
-  if(!thumb&&strokes.length){
-    g.clearRect(0,0,W,H)
-    g.lineCap=g.lineJoin='round'
-    for(const stroke of strokes){
-      g.strokeStyle=stroke.mode===1?'red':'blue'
-      g.lineWidth=s*stroke.width/100
-      g.beginPath()
-      for(const [u,v] of stroke.points)g.lineTo(u*W,v*H)
-      g.lineTo(stroke.points[0][0]*W+.001,stroke.points[0][1]*H)
-      g.stroke()
-    }
-    g.filter='blur('+Math.max(.8,s*.005)+'px)'
-    g.globalCompositeOperation='copy'
-    g.drawImage(layer,0,0)
-    g.globalCompositeOperation='source-over'
-    mask=g.getImageData(0,0,W,H).data
-  }
+  const local=thumb||$('scope').value==='local'
+  const mask=heatMap(W,H,thumb)
   const gain=2**((values[0]-25)/28),slope=.8+values[1]*.026
-  const cx=(thumb ? .5 : hx)*W,cy=(thumb ? .5 : hy)*H,r=s*radius/100
-  for(let j=0,i=0;j<H;j++)for(let k=0;k<W;k++,i+=4){
+  let noise=1234
+  for(let i=0;i<d.length;i+=4){
     const l=(d[i]*.24+d[i+1]*.67+d[i+2]*.09)/255
-    const focus=Math.exp(-1.8*((k-cx)**2+((j-cy)*.76)**2)/(r*r))
-    const local=power/100
-    let t=(l*gain-threshold/100)*slope+.48
-    t=t*(1-local*.78)+local*focus*(.22+.54*Math.min(1,l*7))
-    if(mask&&mask[i+3]){
-      const target=mask[i]>mask[i+2]?(.55+.46*l):(.035+.21*l)
-      t+=(target-t)*mask[i+3]/255
-    }
+    const alpha=mask[i+3]/255
+    const heat=mask[i]/255*alpha,cold=mask[i+2]/255*alpha
+    const baseTone=.018+.20*l
+    const adjusted=(l*gain-threshold/100)*slope+.48
+    noise=(Math.imul(noise,1664525)+1013904223)>>>0
+    const detail=.24*(l-.4)+.23*(noise/4294967296-.5)
+    const strength=heat*(1+(.35*detail)*(1-heat))
+    const hot=Math.max(.08,Math.min(1,.48+.38*adjusted+.20*l))
+    const t=local?baseTone+(hot-baseTone)*strength-cold*baseTone:
+      adjusted*(1-heat-cold)+heat*hot+cold*.065*l
     const rgb=f.lut[Math.max(0,Math.min(1023,Math.round(t*1023)))]
     d[i]=rgb[0];d[i+1]=rgb[1];d[i+2]=rgb[2]
   }
@@ -203,6 +164,7 @@ function paint(){
   view.width=base.width;view.height=base.height
   view.getContext('2d').drawImage(base,0,0)
   overlay(view)
+  guides()
 }
 function render(){
   if(!photo)return
@@ -224,7 +186,7 @@ async function loadPhoto(file){
     const img=new Image()
     img.src=file?URL.createObjectURL(file):sample
     try{await img.decode()}finally{if(file)URL.revokeObjectURL(img.src)}
-    photo=img;strokes=[];hx=hy=.5
+    photo=img;setupHeat(effects[active],false)
     $('info').textContent=img.width+' × '+img.height+' px'
     $('status').textContent=file?file.name.slice(0,20):'샘플 사진'
     $('list').replaceChildren()
@@ -246,19 +208,22 @@ window.onpaste=e=>{if(e.clipboardData.files.length)loadPhoto(e.clipboardData.fil
 $('compare').onclick=()=>{original=!original;render()}
 $('reset').onclick=()=>select(active,true)
 
-view.onpointerdown=e=>{view.setPointerCapture(e.pointerId);move(e,true)}
+let heatDragging=false
+view.onpointerdown=e=>{
+  if(!e.isPrimary)return
+  heatDragging=!!effects[active].lut&&!editing&&!original
+  view.setPointerCapture(e.pointerId);move(e,true)
+}
+view.onlostpointercapture=()=>{
+  if(heatDragging){heatDragging=false;schedule()}
+}
 view.onpointermove=e=>{if(view.hasPointerCapture(e.pointerId))move(e)}
 function move(e,start=false){
   if(original)return
   const b=view.getBoundingClientRect(),clamp=v=>Math.max(0,Math.min(1,v))
   const u=clamp((e.clientX-b.left)/b.width),v=clamp((e.clientY-b.top)/b.height)
   if(effects[active].lut && !editing){
-    if(mode===0){hx=u;hy=v}
-    else{
-      if(start)strokes.push({mode,width:+brush.value,points:[]})
-      strokes.at(-1)?.points.push([u,v])
-    }
-    schedule()
+    heatMove(u,v,start)
   }else moveSticker(u,v,start)
 }
 $('save').onclick=()=>{
@@ -276,6 +241,7 @@ $('save').onclick=()=>{
     })
   }catch{alert('더 작은 사진으로 다시 시도하세요.')}
 }
+initHeat()
 initStickers()
 select(0)
 loadPhoto()
