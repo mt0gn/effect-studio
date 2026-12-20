@@ -56,6 +56,19 @@ select{padding:7px;background:#27282b;border:1px solid #414246;border-radius:6px
 #swatches button{width:26px;height:26px;border-radius:50%;padding:0}
 #stickers h2{font-size:15px}
 @media(max-width:780px){nav{top:43dvh}#list canvas{max-height:74px}}
+
+#frames,#shapes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}
+#frames button,#actions button,#stickers .row button,#shapes button{padding:9px 6px;font-size:12px}
+#frames button{flex-direction:column}
+#frames svg{width:32px;height:28px;color:var(--mint)}
+summary{cursor:pointer;padding:10px 0;color:#ddd}
+#layers{display:grid;gap:4px;max-height:144px;overflow:auto;margin:12px 0}
+#layers button{min-width:0;justify-content:flex-start;padding:8px;font-weight:400}
+#layers span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#layers i{width:10px;height:10px;flex:none;border-radius:50%}
+#layers [aria-pressed=true]{background:#20342c;border-color:#54b98c}
+#caption{display:block;cursor:text;width:100%;margin-top:8px;padding:9px;border:1px solid #454547;border-radius:5px;background:#111}
+#actions button{flex:1}button:disabled{opacity:.45;cursor:default}
 </style>
 <header><svg viewBox="0 0 32 32"><path d="M16 0v32M0 16h32M5 5l22 22M5 27L27 5"/></svg><strong>Effect Studio</strong>
 <input hidden type=file id=file accept="image/jpeg,image/png,image/webp,image/avif">
@@ -77,12 +90,19 @@ select{padding:7px;background:#27282b;border:1px solid #414246;border-radius:6px
 <div id=dots hidden></div>
 <div id=controls></div></div></div>
 <div id=stickers hidden>
-<div class=row><h2>십자선</h2><button id=clear>모두 끄기</button></div>
-<div id=shapes></div>
-<label class=row>스캔 프레임<select id=hud><option value="">없음</option><option value=scan>IR 카메라</option><option value=grid>눈금 프레임</option></select></label>
-<p>사진을 드래그해 스티커를 옮기세요. 효과를 변경해도 설정이 유지됩니다.</p>
-<div id=options><label class=row>색상<input type=color value="#21ff9c" id=ink></label>
+
+<div class=row><h2>스티커 추가</h2><button id=clear>전체 삭제</button></div>
+<div id=frames></div><details><summary>십자선 추가</summary><div id=shapes></div></details>
+<p>모양을 누를 때마다 추가됩니다. 사진 위에서 드래그하거나 목록에서 선택하세요.</p>
+<div class=row><h2 id=count></h2><button id=back>실행 취소</button></div>
+<div id=layers></div>
+<div id=options>
+<div class=row id=actions><button id=copy>복제</button><button id=up>앞으로</button><button id=down>뒤로</button><button id=remove>삭제</button></div>
+<div id=labels><label>라벨 문구<input id=caption maxlength=90 placeholder="문구 입력"></label>
+<label class=row>라벨 위치<select id=align><option value=left>왼쪽</option><option value=right>오른쪽</option></select></label></div>
+<label class=row id=lineStyle>테두리<select id=dash><option value="">실선</option><option value="dot">점선</option></select></label>
+<label class=row>색상<input type=color value="#21ff9c" id=ink></label>
 <div id=inks></div></div>
-</div></aside></main><script src="sample.js"></script><script src="effects.js?v=3"></script><script src="app.js?v=3"></script></html>
+</div></aside></main><script src="sample.js"></script><script src="effects.js?v=4"></script><script src="stickers.js?v=4"></script><script src="app.js?v=4"></script></html>
 
 

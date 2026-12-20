@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id)
-let photo, active=0, original=false, x=.5,y=.51
+let photo, active=0, original=false
 const view=$('view'), base=document.createElement('canvas')
 function slider(parent,name,max=100,min=0){
   const label=document.createElement('label')
@@ -11,9 +11,6 @@ function slider(parent,name,max=100,min=0){
 }
 const inputs=['노출','대비','빛 번짐','필름 입자'].map(n=>slider('controls',n))
 
-const size=slider('options','크기',100,5), angle=slider('options','각도',180,-180)
-const frameSize=slider('options','프레임 크기',100,5)
-const widthSlider=slider('options','선 굵기',12,1),opacity=slider('options','불투명도'),glow=slider('options','광선',20)
 const dotSize=slider('dots','망점 간격',50,4), dotAngle=slider('dots','망점 각도',90,0)
 const vignette=slider('night','가장자리 어둡게')
 function setRange(el,v){
@@ -31,18 +28,7 @@ const shapes=[
   ['브래킷',ticks+'M-90 -52V-90H-52 M52 -90H90V-52 M90 52V90H52 M-52 90H-90V52'],
   ['정밀',ring+split+ticks+'M-42 -24V-42H-24 M24 -42H42V-24 M42 24V42H24 M-24 42H-42V24']
 ]
-let shape=1,editing=false
-function chooseShape(i){
-  shape=i
-  Array.from($('shapes').children).forEach((b,k)=>b.setAttribute('aria-pressed',k===i))
-  schedule()
-}
-shapes.forEach(([name,path],i)=>{
-  const b=document.createElement('button')
-  b.innerHTML='<svg viewBox="-110 -110 220 220"><path stroke-width="8" d="'+path+'"/></svg>'+name
-  b.onclick=()=>chooseShape(i)
-  $('shapes').append(b)
-})
+let editing=false
 function tab(on){
   editing=on
   $('fx').hidden=on;$('stickers').hidden=!on
@@ -50,18 +36,17 @@ function tab(on){
   $('stTab').setAttribute('aria-pressed',on)
   document.querySelector('aside').scrollTop=0
   if(innerWidth<=780)document.querySelector('aside').scrollIntoView()
-  if(original)schedule()
+  if(original)schedule();else paint()
 }
 $('fxTab').onclick=()=>tab(false)
 $('stTab').onclick=()=>tab(true)
-$('clear').onclick=()=>{$('hud').value='';chooseShape(0)}
-$('ink').oninput=$('tint').oninput=schedule
+$('tint').oninput=schedule
 for(const [parent,id] of [['swatches','tint'],['inks','ink']]){
   $(parent).style.cssText='display:flex;gap:8px;margin-top:10px'
   for(const color of ['#86ff99','#23ff31','#21ff9c','#ff3038','#ffc248','#50baff','#ffffff','#111111']){
     const b=document.createElement('button')
     b.style.cssText='background:'+color+';padding:0;width:24px;height:24px;border-radius:50%'
-    b.title=color;b.onclick=()=>{$(id).value=color;schedule()}
+    b.title=color;b.onclick=()=>{$(id).value=color;$(id).oninput()}
     $(parent).append(b)
   }
 }
@@ -77,7 +62,7 @@ function tool(m){
 }
 Array.from($('tools').children).forEach((b,i)=>b.onclick=()=>tool(i))
 $('undo').onclick=()=>{strokes.pop();schedule()}
-$('hud').onchange=schedule
+
 function setupHeat(f,keep){
   $('thermal').hidden=!f.lut
   if(!keep){hx=hy=.5;strokes=[]}
@@ -142,32 +127,6 @@ function colorHeat(ctx,w,h,f,values,thumb){
   ctx.drawImage(layer,0,0,w,h)
   ctx.restore()
 }
-function drawHUD(canvas){
-  const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height,s=Math.min(w,h)
-  const classic=$('hud').value==='grid'
-  g.save()
-  g.strokeStyle=g.fillStyle=g.shadowColor=$('ink').value
-  g.globalAlpha=opacity.value/100
-  g.lineWidth=s*widthSlider.value*.00065
-  g.shadowBlur=s*glow.value/1000
-  const a=s*frameSize.value/200,b=classic?a:a*1.48
-  g.strokeRect(w*x-a,h*y-b,2*a,2*b)
-  g.font='bold '+s*.023+'px monospace'
-  if(classic){
-    g.fillText('SPECTRAL   /   01',w*x-a,h*y-b-s*.03)
-    for(let i=-4;i<=4;i++)g.fillRect(w*x+i*a/5,h*y+b,s*.002,s*(i%2?.009:.018))
-  }else{
-    g.fillText('IR-CAM ACTIVE',s*.045,s*.065)
-    g.fillText('SCANNING...',w-s*.205,h-s*.045)
-    for(const u of [0,w])for(const v of [0,h]){
-      const dx=u?-1:1,dy=v?-1:1
-      g.beginPath();g.moveTo(u+dx*s*.18,v+dy*s*.023)
-      g.lineTo(u+dx*s*.023,v+dy*s*.023);g.lineTo(u+dx*s*.023,v+dy*s*.18);g.stroke()
-    }
-  }
-  g.restore()
-}
-
 function select(i,reset=false){
   const keep=!reset && effects[active].lut && effects[i].lut
   active=i;original=false
@@ -240,23 +199,6 @@ function filter(canvas,limit,f,values,raw=false){
   }
   ctx.putImageData(result,0,0)
 }
-function overlay(canvas){
-  if(original)return
-  if($('hud').value)drawHUD(canvas)
-  if(!shape)return
-  const ctx=canvas.getContext('2d'),s=Math.min(canvas.width,canvas.height)
-  const scale=s*size.value/20000
-  ctx.save()
-  ctx.translate(x*canvas.width,y*canvas.height)
-  ctx.rotate(angle.value*Math.PI/180)
-  ctx.scale(scale,scale)
-  ctx.globalAlpha=opacity.value/100
-  ctx.strokeStyle=ctx.shadowColor=$('ink').value
-  ctx.shadowBlur=s*glow.value/1000
-  ctx.lineWidth=widthSlider.value*s/1000/scale
-  ctx.stroke(new Path2D(shapes[shape][1]))
-  ctx.restore()
-}
 function paint(){
   view.width=base.width;view.height=base.height
   view.getContext('2d').drawImage(base,0,0)
@@ -264,9 +206,6 @@ function paint(){
 }
 function render(){
   if(!photo)return
-  frameSize.parentNode.hidden=!$('hud').value
-  size.parentNode.hidden=angle.parentNode.hidden=!shape
-  $('options').hidden=!shape&&!$('hud').value
   $('compare').setAttribute('aria-pressed',original)
   $('compare').lastChild.textContent=original?'효과 보기':'원본 보기'
   if(effects[active].night)effects[active].customTint=$('tint').value
@@ -285,7 +224,7 @@ async function loadPhoto(file){
     const img=new Image()
     img.src=file?URL.createObjectURL(file):sample
     try{await img.decode()}finally{if(file)URL.revokeObjectURL(img.src)}
-    photo=img;strokes=[];hx=hy=.5;x=.5;y=.51
+    photo=img;strokes=[];hx=hy=.5
     $('info').textContent=img.width+' × '+img.height+' px'
     $('status').textContent=file?file.name.slice(0,20):'샘플 사진'
     $('list').replaceChildren()
@@ -320,7 +259,7 @@ function move(e,start=false){
       strokes.at(-1)?.points.push([u,v])
     }
     schedule()
-  }else if(shape||$('hud').value){x=u;y=v;paint()}
+  }else moveSticker(u,v,start)
 }
 $('save').onclick=()=>{
   if(!photo)return
@@ -337,8 +276,7 @@ $('save').onclick=()=>{
     })
   }catch{alert('더 작은 사진으로 다시 시도하세요.')}
 }
-for(const [el,v] of [[frameSize,45],[size,45],[angle,0],[widthSlider,4],[opacity,100],[glow,5]])setRange(el,v)
-chooseShape(1)
+initStickers()
 select(0)
 loadPhoto()
 
