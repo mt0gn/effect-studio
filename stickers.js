@@ -148,7 +148,7 @@ function overlay(canvas){
       }
     }
     g.restore()
-    if(canvas===view&&editing&&current===l){
+    if(canvas===view&&editing===true&&current===l){
       g.save();g.translate(w*l.x,h*l.y);g.rotate(r)
       const d=s*.011
       g.strokeStyle='#111';g.fillStyle='white';g.lineWidth=d*.15

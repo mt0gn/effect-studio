@@ -31,9 +31,11 @@ const shapes=[
 let editing=false
 function tab(on){
   editing=on
-  $('fx').hidden=on;$('stickers').hidden=!on
+  $('fx').hidden=!!on;$('stickers').hidden=on!==true
+  $('regions').hidden=on!=='region'
+  $('regionTab').setAttribute('aria-pressed',on==='region')
   $('fxTab').setAttribute('aria-pressed',!on)
-  $('stTab').setAttribute('aria-pressed',on)
+  $('stTab').setAttribute('aria-pressed',on===true)
   document.querySelector('aside').scrollTop=0
   if(innerWidth<=780)document.querySelector('aside').scrollIntoView()
   if(original)schedule();else paint()
@@ -90,6 +92,7 @@ function colorHeat(ctx,w,h,f,values,thumb){
 }
 function select(i,reset=false){
   const keep=!reset && effects[active].lut && effects[i].lut
+  $('backgroundMode').value='effect'
   active=i;original=false
   const f=effects[i]
   setupHeat(f,keep)
@@ -112,7 +115,7 @@ function filter(canvas,limit,f,values,raw=false){
   const h=canvas.height=Math.max(1,Math.round(photo.height*scale))
   const ctx=canvas.getContext('2d')
   ctx.drawImage(photo,0,0,w,h)
-  if(raw||f.raw)return
+  if(raw||f.raw||(limit===Infinity&&$('backgroundMode').value!=='effect'))return
   const [ev,contrast,bloom,grain]=values
   if(f.lut) colorHeat(ctx,w,h,f,values,canvas!==base&&limit!==Infinity)
   else {
@@ -163,7 +166,9 @@ function filter(canvas,limit,f,values,raw=false){
 function paint(){
   view.width=base.width;view.height=base.height
   view.getContext('2d').drawImage(base,0,0)
+  drawRegions(view)
   overlay(view)
+  regionGuides()
   guides()
 }
 function render(){
@@ -215,6 +220,7 @@ view.onpointerdown=e=>{
   view.setPointerCapture(e.pointerId);move(e,true)
 }
 view.onlostpointercapture=()=>{
+  finishRegion()
   if(heatDragging){heatDragging=false;schedule()}
 }
 view.onpointermove=e=>{if(view.hasPointerCapture(e.pointerId))move(e)}
@@ -224,23 +230,26 @@ function move(e,start=false){
   const u=clamp((e.clientX-b.left)/b.width),v=clamp((e.clientY-b.top)/b.height)
   if(effects[active].lut && !editing){
     heatMove(u,v,start)
-  }else moveSticker(u,v,start)
+  }else if(editing==='region')moveRegion(u,v,start)
+  else moveSticker(u,v,start)
 }
 $('save').onclick=()=>{
   if(!photo)return
-  original=false;render()
+  if(original){original=false;render()}
   try{
     const c=document.createElement('canvas')
     filter(c,Infinity,effects[active],inputs.map(el=>+el.value))
+    drawRegions(c)
     overlay(c)
     const a=document.createElement('a')
-    a.download=effects[active].name+'.png'
+    a.download=(boxes.length||$('backgroundMode').value!=='effect'?'Color-Regions':effects[active].name)+'.png'
     c.toBlob(blob=>{
       if(!blob)return alert('더 작은 사진으로 다시 시도하세요.')
       a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
     })
   }catch{alert('더 작은 사진으로 다시 시도하세요.')}
 }
+initRegions()
 initHeat()
 initStickers()
 select(0)
