@@ -16,12 +16,15 @@ function repaintBoxes(){
 }
 function boxUI(){
   const b=boxes[boxIndex]
-  $('regionList').replaceChildren(...boxes.map((v,i)=>new Option('영역 '+(i+1),i)))
+  $('boxCount').textContent='색상 영역 '+boxes.length+'개'
+  $('boxActions').hidden=$('clearRegion').hidden=!b
+  $('drawRegion').textContent=drawing?'그리기 취소':'직접 그리기'
+  $('regionList').replaceChildren(...boxes.map((v,i)=>new Option('영역 '+(i+1)+' · '+$('regionMode').querySelector('[value='+v.mode+']').textContent,i)))
   $('regionList').selectedIndex=boxIndex
   $('regionOptions').hidden=$('deleteRegion').disabled=$('duplicateRegion').disabled=$('clearRegion').disabled=!b
   $('undoRegion').disabled=!boxHistory.length
   $('drawRegion').setAttribute('aria-pressed',drawing)
-  $('regionHint').textContent=drawing?'사진에서 대각선으로 드래그해 사각형을 만드세요.':'박스를 끌어 이동하고 모서리를 끌어 크기를 바꾸세요.'
+  $('regionHint').textContent=drawing?'사진에서 대각선으로 드래그해 사각형을 만드세요.':b?'박스를 끌어 이동하고 모서리를 끌어 크기를 바꾸세요. 더 필요하면 한 개씩 추가하세요.':'사진 전체에만 적용 중입니다. 영역을 추가하면 그 안의 색을 따로 바꿀 수 있어요.'
   if(b){
     for(const [id,k] of Object.entries(boxFields))$(id).value=b[k]
     $('darkRow').hidden=b.mode!=='duotone'
@@ -34,6 +37,15 @@ function boxUI(){
 function initRegions(){
   $('regionTab').onclick=()=>tab('region')
   $('backgroundMode').onchange=repaintBoxes
+  $('addRegion').onclick=()=>{
+    saveBoxes()
+    const i=boxes.length
+    const [x,y]=[[.32,.32],[.08,.1],[.57,.55],[.55,.08],[.09,.56]][i%5]
+    const b=newBox(x,y,.34,.32)
+    if($('backgroundMode').value==='source'||($('backgroundMode').value==='effect'&&effects[active].raw))b.mode='invert'
+    boxIndex=boxes.push(b)-1
+    drawing=false;boxUI()
+  }
   $('drawRegion').onclick=()=>{drawing=!drawing;boxUI()}
   $('regionList').onchange=()=>{drawing=false;boxIndex=+$('regionList').value;boxUI()}
   $('duplicateRegion').onclick=()=>{
@@ -56,7 +68,7 @@ function initRegions(){
       ...b,mode:cyan?'duotone':'tone',border:cyan?'label':'cross',text:'SCAN / 0'+(i+1),
       light:cyan?'#00ffff':i?'#149ce5':'#ff521d',wave:cyan?32:12,zoom:cyan?135:100
     }))
-    boxIndex=0;drawing=false;boxUI()
+    boxIndex=0;drawing=false;boxUI();$('boxCount').scrollIntoView({block:'nearest',container:'nearest'})
   }
   for(const [id,k] of Object.entries(boxFields))$(id).oninput=()=>{
     saveBoxes();boxes[boxIndex][k]=$(id).value
