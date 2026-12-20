@@ -104,6 +104,9 @@ nav button{padding:10px 3px;white-space:nowrap}
 #regions #drawRegion{margin-top:10px;width:100%}
 #colorCursor{pointer-events:none;position:absolute;border:1px solid white;box-shadow:0 0 0 1px #111;border-radius:50%;transform:translate(-50%,-50%)}
 #colorCursor.erase{border-style:dashed}
+#focusLink{width:100%;color:var(--mint)}
+#localGrain{margin:14px 0;padding:0 12px 14px;border:1px solid var(--line);border-radius:8px}
+#regions #regionMode{max-width:62%}
 </style>
 <header><img src="studio-180.png" alt="" width="42" height="42"><strong>Effect Studio</strong>
 <input hidden type=file id=file accept="image/jpeg,image/png,image/webp,image/avif">
@@ -112,7 +115,7 @@ nav button{padding:10px 3px;white-space:nowrap}
 <main><section><div class=row><span class=meta id=info></span><button id=compare aria-pressed=false><svg viewBox="0 0 24 24"><path d="M2 5h20v14H2zM12 2v20" /><path fill="currentColor" d="M3 6h8v12H3z"/></svg>원본 보기</button></div>
 <div id=stage><canvas id=view></canvas><div id=colorCursor hidden></div><div id=cursor hidden><i></i></div></div>
 <footer><span id=status>샘플 사진</span><span>사진 드롭 또는 Ctrl + V</span></footer></section>
-<aside><nav><button id=fxTab aria-pressed=true>효과</button><button id=regionTab aria-pressed=false>색상 영역</button><button id=stTab aria-pressed=false>스티커</button></nav>
+<aside><nav><button id=fxTab aria-pressed=true>효과</button><button id=regionTab aria-pressed=false>부분 효과</button><button id=stTab aria-pressed=false>스티커</button></nav>
 <div id=fx><h2>효과</h2><div id=list></div><hr>
 <div id=adjust><div class=row><h2>세부 조정</h2><button id=reset>↺ 초기화</button></div>
 <div id=thermal hidden>
@@ -129,23 +132,26 @@ nav button{padding:10px 3px;white-space:nowrap}
 
 <div id=night hidden><label class=row>야간 투시 색상<input type=color id=tint></label><div id=swatches></div></div>
 <div id=dots hidden></div>
+<div id=grainSettings hidden><p>선명하게 남길 부분은 부분 효과에서 원본 선명도를 선택하세요.</p><button id=focusLink>부분 효과 열기 →</button></div>
 <div id=controls></div></div></div>
 
 <div id=regions hidden>
 <h2>배경</h2>
 <label class=row>전체 사진<select id=backgroundMode><option value="effect">현재 효과</option><option value="source">원본</option><option value="gray">흑백</option><option value="negative">흑백 반전</option><option value="invert">색 반전</option></select></label>
 <hr>
-<div class=row><h2 id=boxCount>색상 영역 0개</h2><button id=undoRegion>실행 취소</button></div>
+<div class=row><h2 id=boxCount>부분 효과 0개</h2><button id=undoRegion>실행 취소</button></div>
 <div class=row id=regionKinds><button id=addRegion>＋ 사각형</button><button id=addCircle>＋ 원형</button><button id=addBrush>＋ 브러시</button></div>
 <button id=drawRegion>사각형 직접 그리기</button>
 <p id=regionHint></p>
 <div class=row id=boxActions><select id=regionList aria-label="영역 목록"></select><button id=duplicateRegion>복제</button><button id=deleteRegion>삭제</button></div>
 <div id=regionOptions>
-<label class=row>선택 영역 효과<select id=regionMode><option value=source>원본 색 유지</option><option value=invert>색 반전</option><option value=gray>흑백</option><option value=negative>흑백 반전</option><option value=tone>한 가지 색 입히기</option><option value=duotone>두 색으로 표현</option></select></label>
+<label class=row>선택 영역 효과<select id=regionMode><option value=source>원본 선명도 · 색 유지</option><option value=grain>그레인 블러</option><option value=invert>색 반전</option><option value=gray>흑백</option><option value=negative>흑백 반전</option><option value=tone>한 가지 색 입히기</option><option value=duotone>두 색으로 표현</option></select></label>
 <label class=row id=darkRow>어두운 부분<input type=color id=darkColor></label>
 <label class=row id=lightRow>밝은 부분<input type=color id=lightColor></label>
-<div id=paintPanel hidden><div class=row><button id=paintColor>칠하기</button><button id=eraseColor>지우개</button></div></div>
-<label class=row>프레임<select id=regionBorder><option value=none>없음</option><option value=line>가는 선</option><option value=cross>모서리 십자</option><option value=label>하단 라벨</option></select></label>
+<div id=localGrain hidden></div><div id=paintPanel hidden><div class=row><button id=paintColor>칠하기</button><button id=eraseColor>지우개</button></div></div>
+<label class=row>테두리<select id=regionBorder><option value=none>없음</option><option value=line>실선</option><option value=corners>모서리만</option><option value=cross>모서리 십자</option><option value=label>하단 라벨</option></select></label>
+<div id=borderPanel hidden><label class=row>테두리 색상<input type=color id=borderColor></label></div>
+<div id=edgePanel></div>
 <input id=regionText placeholder="라벨 입력" maxlength=60>
 </div>
 <div class=row><button id=clearRegion>영역 모두 삭제</button></div>
@@ -169,4 +175,4 @@ nav button{padding:10px 3px;white-space:nowrap}
 <label class=row id=lineStyle>테두리<select id=dash><option value="">실선</option><option value="dot">점선</option></select></label>
 <label class=row>색상<input type=color value="#21ff9c" id=ink></label>
 <div id=inks></div></div>
-</div></aside></main><script src="sample.js"></script><script src="effects.js?v=6"></script><script src="stickers.js?v=6"></script><script src="heat.js?v=6"></script><script src="regions.js?v=8"></script><script src="app.js?v=8"></script></html>
+</div></aside></main><script src="sample.js"></script><script src="effects.js?v=9"></script><script src="stickers.js?v=6"></script><script src="heat.js?v=6"></script><script src="grain.js?v=9"></script><script src="regions.js?v=9"></script><script src="app.js?v=9"></script></html>

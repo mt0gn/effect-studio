@@ -24,3 +24,5 @@ effects.splice(3,0,
   {name:'Night Glow',night:true,tint:'#31ff28',values:[30,28,69,43]},
   {name:'Halftone',dots:true,values:[28,19,0,16]})
 effects.push({name:'Original',raw:true,values:[25,0,0,0]})
+
+effects.splice(effects.length-1,0,{name:'Grain Blur',grain:true,values:[25,0,0,0]})

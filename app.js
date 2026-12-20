@@ -100,6 +100,9 @@ function select(i,reset=false){
   $('night').hidden=!f.night
   $('dots').hidden=!f.dots
   $('adjust').hidden=!!f.raw
+  $('grainSettings').hidden=!f.grain
+  $('controls').hidden=!!f.grain
+  if(f.grain&&reset)for(const [key,el] of Object.entries(grainInputs))setRange(el,grainDefaults[key])
   if(f.night){
     if(reset)delete f.customTint
     $('tint').value=f.customTint||f.tint
@@ -117,6 +120,7 @@ function filter(canvas,limit,f,values,raw=false){
   const ctx=canvas.getContext('2d')
   ctx.drawImage(photo,0,0,w,h)
   if(raw||f.raw||(limit===Infinity&&$('backgroundMode').value!=='effect'))return
+  if(f.grain)return grainBlur(ctx,limit===240?grainDefaults:currentGrain(),Math.min(w,h))
   const [ev,contrast,bloom,grain]=values
   if(f.lut) colorHeat(ctx,w,h,f,values,canvas!==base&&limit!==Infinity)
   else {
@@ -255,6 +259,7 @@ $('save').onclick=()=>{
     })
   }catch{alert('더 작은 사진으로 다시 시도하세요.')}
 }
+initGrain()
 initRegions()
 initHeat()
 initStickers()
