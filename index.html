@@ -1,5 +1,7 @@
 <!doctype html>
 <html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/png" sizes="64x64" href="logo-64.png">
+<link rel="apple-touch-icon" sizes="180x180" href="logo-180.png">
 <title>Effect Studio — 사진 효과 편집기</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111214;color:#f6f6f7;font:14px Arial,"Malgun Gothic",sans-serif;--mint:#57ffb5;--line:#303134;color-scheme:dark}
@@ -7,7 +9,7 @@ header,section,.row,footer,button{display:flex;align-items:center;gap:10px}
 header{padding:0 28px;height:72px;border-bottom:1px solid var(--line);background:#18191b}
 strong{font-size:22px;letter-spacing:-1px;margin-right:auto}
 svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.7;fill:none}
-header>svg{width:30px;height:30px;color:var(--mint);stroke-width:3}
+header>img{width:42px;height:42px;object-fit:contain}
 button{cursor:pointer;justify-content:center;background:#262729;border:1px solid #393a3d;border-radius:8px;padding:11px 16px;color:inherit;font-weight:bold}
 button:hover{border-color:#aaa}#save{background:var(--mint);color:#101915}
 main{display:grid;grid-template-columns:1fr 350px;height:calc(100dvh - 72px)}
@@ -32,7 +34,7 @@ input[type=range]{display:block;width:100%;margin-top:10px;height:12px}
 input[type=color]{border:none;background:transparent;width:40px;height:28px}
 input[type=checkbox]{width:18px;height:18px}
 p{color:#a3a5ac;font-size:12px;line-height:1.6}
-@media(max-width:780px){header{padding:0 12px;gap:6px;height:60px}strong{font-size:16px}header>svg{width:21px}button{font-size:12px;padding:9px;gap:5px}main{display:block}section{height:55dvh;padding:12px;gap:10px}aside{padding:20px;border:0}#list canvas{height:84px}footer{font-size:10px}}
+@media(max-width:780px){header{padding:0 12px;gap:6px;height:60px}strong{font-size:16px}header>img{width:32px;height:32px}button{font-size:12px;padding:9px;gap:5px}main{display:block}section{height:55dvh;padding:12px;gap:10px}aside{padding:20px;border:0}#list canvas{height:84px}footer{font-size:10px}}
 
 #list{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:16px}
 #list button{font-size:11px}
@@ -78,7 +80,7 @@ summary{cursor:pointer;padding:10px 0;color:#ddd}
 #thermal .row{margin-top:10px}
 #scopeTip,#hint{margin:8px 0}
 </style>
-<header><svg viewBox="0 0 32 32"><path d="M16 0v32M0 16h32M5 5l22 22M5 27L27 5"/></svg><strong>Effect Studio</strong>
+<header><img src="logo-180.png" alt="" width="42" height="42"><strong>Effect Studio</strong>
 <input hidden type=file id=file accept="image/jpeg,image/png,image/webp,image/avif">
 <button id=openFile><svg viewBox="0 0 24 24"><path d="M12 16V3m-6 6 6-6 6 6M3 15v6h18v-6"/></svg>사진 열기</button>
 <button id=save><svg viewBox="0 0 24 24"><path d="M12 3v13m-6-6 6 6 6-6M3 15v6h18v-6"/></svg>PNG 저장</button></header>
