@@ -32,6 +32,7 @@ let editing=false
 function tab(on){
   $('colorCursor').hidden=true
   editing=on
+  switchLayout()
   $('fx').hidden=!!on;$('stickers').hidden=on!==true
   $('regions').hidden=on!=='region'
   $('regionTab').setAttribute('aria-pressed',on==='region')
@@ -175,6 +176,7 @@ function paint(){
   overlay(view)
   regionGuides()
   guides()
+  drawLayout()
 }
 function render(){
   if(!photo)return
@@ -230,6 +232,7 @@ view.onpointerdown=e=>{
   view.setPointerCapture(e.pointerId);move(e,true)
 }
 view.onlostpointercapture=()=>{
+  endLayoutDrag()
   finishRegion()
   if(heatDragging){heatDragging=false;schedule()}
 }
@@ -240,8 +243,8 @@ function move(e,start=false){
   const u=clamp((e.clientX-b.left)/b.width),v=clamp((e.clientY-b.top)/b.height)
   if(effects[active].lut && !editing){
     heatMove(u,v,start)
-  }else if(editing==='region')moveRegion(u,v,start)
-  else moveSticker(u,v,start)
+  }else if(editing==='region')moveRegion(u,v,start,e.shiftKey)
+  else moveSticker(u,v,start,e.shiftKey)
 }
 $('save').onclick=()=>{
   if(!photo)return
@@ -263,6 +266,7 @@ initGrain()
 initRegions()
 initHeat()
 initStickers()
+initLayout()
 select(0)
 loadPhoto()
 

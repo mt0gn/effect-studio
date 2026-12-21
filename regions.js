@@ -102,7 +102,7 @@ function initRegions(){
   }
   boxUI()
 }
-function moveRegion(x,y,start){
+function moveRegion(x,y,start,shift){
   const target=boxes[boxIndex]
   if(target?.pathList&&!drawing){
     if(start){
@@ -123,21 +123,25 @@ function moveRegion(x,y,start){
       saveBoxes()
       boxIndex=boxes.push(newBox(x,y,0,0))-1
       gesture={x,y,create:true}
-    }else if(b&&Math.abs(Math.abs(x-b.x-b.w/2)-b.w/2)<dx&&Math.abs(Math.abs(y-b.y-b.h/2)-b.h/2)<dy){
+    }else if(!shift&&b&&Math.abs(Math.abs(x-b.x-b.w/2)-b.w/2)<dx&&Math.abs(Math.abs(y-b.y-b.h/2)-b.h/2)<dy){
       saveBoxes()
       gesture={x:x<b.x+b.w/2?b.x+b.w:b.x,y:y<b.y+b.h/2?b.y+b.h:b.y}
     }else{
       const i=boxes.findLastIndex(r=>!r.pathList&&(r.circle?Math.hypot((x-r.x)/r.w-.5,(y-r.y)/r.h-.5)<=.5:x>=r.x&&y>=r.y&&x<=r.x+r.w&&y<=r.y+r.h))
       if(i<0)return
-      saveBoxes();boxIndex=i;gesture={move:true,x:x-boxes[i].x,y:y-boxes[i].y}
+      if(shift){toggleItem(boxes[i]);return}
+      saveBoxes()
+      if(!extraItems.has(boxes[i]))boxIndex=i
+      gesture={move:true}
       boxUI()
+      beginLayoutDrag(x,y)
     }
     return
   }
   if(!gesture)return
   const b=boxes[boxIndex],g=gesture
   if(g.move){
-    b.x=Math.min(1-b.w,unit(x-g.x));b.y=Math.min(1-b.h,unit(y-g.y))
+    shiftLayout(x,y)
   }else{
     if(b.circle){
       const d=Math.min(view.width,view.height,Math.max(8,Math.abs(x-g.x)*view.width,Math.abs(y-g.y)*view.height))

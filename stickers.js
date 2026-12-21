@@ -25,7 +25,7 @@ function syncLayers(){
     const b=document.createElement('button'),i=document.createElement('i'),span=document.createElement('span')
     span.textContent=layerName(l);i.style.background=l.ink
     b.append(i,span);b.setAttribute('aria-pressed',l===current)
-    b.onclick=()=>selectLayer(l)
+    b.onclick=e=>e.shiftKey?toggleItem(l):selectLayer(l)
     $('layers').append(b)
   }
   $('back').disabled=!undoStack.length
@@ -78,7 +78,7 @@ function initStickers(){
     const el=ranges[key]=slider('options',name,max,min)
     el.onpointerdown=snapshot
     el.onkeydown=snapshot
-    el.oninput=()=>{current[key]=+el.value/(key==='x'||key==='y'?100:1);setRange(el,el.value);refresh()}
+    el.oninput=()=>{if(key==='angle'&&$('angleSnap').checked)el.value=Math.round(el.value/15)*15;current[key]=+el.value/(key==='x'||key==='y'?100:1);setRange(el,el.value);refresh()}
   }
   for(const key of ['ink','caption','align','dash']){
     $(key).oninput=()=>{snapshot();current[key==='caption'?'text':key]=$(key).value;syncLayers();refresh()}
@@ -159,7 +159,7 @@ function overlay(canvas){
     }
   }
 }
-function moveSticker(u,v,start){
+function moveSticker(u,v,start,shift){
   if(start){
     const w=view.width,h=view.height,pad=10*w/view.clientWidth
     const hits=[]
@@ -174,14 +174,13 @@ function moveSticker(u,v,start){
     const hit=hits.find(t=>t.edge)||hits.find(t=>t.l===current)||hits[0]
     drag=null
     if(!hit)return
-    if(current!==hit.l)selectLayer(hit.l)
+    if(shift&&editing===true){toggleItem(hit.l);return}
+    if(current!==hit.l&&!extraItems.has(hit.l))selectLayer(hit.l)
+    beginLayoutDrag(u,v)
     drag={dx:current.x-u,dy:current.y-v,saved:false}
   }else if(drag&&current){
     if(!drag.saved){snapshot();drag.saved=true}
-    current.x=Math.min(1,Math.max(0,u+drag.dx))
-    current.y=Math.min(1,Math.max(0,v+drag.dy))
-    setRange(ranges.x,Math.round(current.x*100))
-    setRange(ranges.y,Math.round(current.y*100))
+    shiftLayout(u,v)
     paint()
   }
 }
