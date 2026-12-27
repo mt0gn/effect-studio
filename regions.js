@@ -3,7 +3,7 @@ const boxHistory=[],boxSliders={}
 const boxFields={borderColor:'lineColor',regionMode:'mode',regionBorder:'border',darkColor:'dark',lightColor:'light',regionText:'text'}
 const unit=n=>Math.min(1,Math.max(0,n))
 function newBox(x,y,w,h){
-  return {x,y,w,h,...grainDefaults,feather:0,weight:2,lineColor:'#ffffff',mode:'source',border:'none',dark:'#ee152e',light:'#00ffff',text:'',zoom:100,wave:0,mix:100}
+  return {x,y,w,h,...grainDefaults,...printDefaults,feather:0,weight:2,lineColor:'#ffffff',mode:'source',border:'none',dark:'#ee152e',light:'#00ffff',text:'',zoom:100,wave:0,mix:100}
 }
 function saveBoxes(){
   boxHistory.push([structuredClone(boxes),boxIndex,$('backgroundMode').value])
@@ -16,6 +16,7 @@ function repaintBoxes(){
 }
 function boxUI(){
   const b=boxes[boxIndex]
+  $('monoBackground').hidden=$('backgroundMode').value!=='mono'
   $('boxCount').textContent='부분 효과 '+boxes.length+'개'
   $('boxActions').hidden=$('clearRegion').hidden=!b
   $('drawRegion').textContent=drawing?'그리기 취소':'사각형 직접 그리기'
@@ -29,6 +30,7 @@ function boxUI(){
   $('paintPanel').hidden=!b?.pathList
   for(const option of $('regionBorder').options)option.hidden=!!b?.pathList&&['corners','cross','label'].includes(option.value)
   $('borderPanel').hidden=!b||b.border==='none'
+  printUI('localPrint',boxSliders,b?.mode)
   $('localGrain').hidden=b?.mode!=='grain'
   $('duplicateRegion').hidden=!!b?.pathList
   if(b&&!drawing){
@@ -45,8 +47,17 @@ function boxUI(){
   repaintBoxes()
 }
 function initRegions(){
-  $('regionTab').onclick=()=>tab('region')
-  $('backgroundMode').onchange=repaintBoxes
+  $('regionTab').onclick=()=>{
+    tab('region')
+    $('monoBackground').hidden=$('backgroundMode').value!=='mono'
+    Array.from($('monoBackground').querySelectorAll('input')).forEach((el,i)=>setRange(el,printInputs[printFields[i+5][0]].value))
+  }
+  for(const [key,label,max,min] of printFields.slice(-2)){
+    const el=slider('monoBackground',label,max,min)
+    setRange(el,printDefaults[key])
+    el.oninput=()=>{setRange(el,el.value);setRange(printInputs[key],el.value);repaintBoxes()}
+  }
+  $('backgroundMode').onchange=boxUI
   initColorBrush()
   for(const id of ['addRegion','addCircle','addBrush'])$(id).onclick=()=>{
     saveBoxes()
@@ -80,6 +91,12 @@ function initRegions(){
     const [old,i,bg]=boxHistory.pop()
     boxes=old;boxIndex=i;$('backgroundMode').value=bg;drawing=false;boxUI()
   }
+  $('focusPoster').onclick=()=>{
+    saveBoxes()
+    $('backgroundMode').value='mono'
+    boxes=[newBox(.29,.08,.265,.61),newBox(.66,.56,.24,.135)].map(b=>({...b,mode:'press',border:'line',weight:2}))
+    boxIndex=0;drawing=false;boxUI()
+  }
   for(const id of ['cyan','duo'])$(id).onclick=()=>{
     saveBoxes()
     const cyan=id==='cyan'
@@ -95,8 +112,8 @@ function initRegions(){
     if(id==='regionMode'||id==='regionBorder')boxUI()
     else repaintBoxes()
   }
-  for(const [key,label,max,min] of [...grainFields,['weight','테두리 두께',18,1],['feather','경계 부드러움',100,0],['zoom','확대 (%)',400,100],['wave','물결 왜곡',100,0],['mix','불투명도',100,0]]){
-    const el=boxSliders[key]=slider(key in grainDefaults?'localGrain':key==='weight'?'borderPanel':key==='feather'?'edgePanel':'regionOptions',label,max,min)
+  for(const [key,label,max,min] of [...printFields,...grainFields,['weight','테두리 두께',18,1],['feather','경계 부드러움',100,0],['zoom','확대 (%)',400,100],['wave','물결 왜곡',100,0],['mix','불투명도',100,0]]){
+    const el=boxSliders[key]=slider(key in printDefaults?'localPrint':key in grainDefaults?'localGrain':key==='weight'?'borderPanel':key==='feather'?'edgePanel':'regionOptions',label,max,min)
     el.onpointerdown=saveBoxes;el.onkeydown=saveBoxes
     el.oninput=()=>{boxes[boxIndex][key]=+el.value;setRange(el,el.value);repaintBoxes()}
   }
@@ -173,7 +190,7 @@ function regionGuides(){
   g.restore()
 }
 function mapColors(ctx,mode,b){
-  if(mode==='grain')mode='source'
+  if(['grain','press','mono'].includes(mode))mode='source'
   if(mode==='source'&&!b?.wave)return
   const {width:w,height:h}=ctx.canvas
   const frame=ctx.getImageData(0,0,w,h),d=frame.data
@@ -208,6 +225,7 @@ function drawRegions(canvas){
   const bg=$('backgroundMode').value
   if(bg!=='effect'){
     g.clearRect(0,0,w,h);g.drawImage(photo,0,0,w,h);mapColors(g,bg)
+    if(bg==='mono')renderPrint(g,bg,printSettings(),s)
   }
   for(const b of boxes){
     if(!b.w||!b.h)continue
@@ -219,6 +237,7 @@ function drawRegions(canvas){
     if(z===1)p.drawImage(photo,-x,-y,w,h)
     else p.drawImage(photo,(b.x+b.w*(1-1/z)/2)*photo.width,(b.y+b.h*(1-1/z)/2)*photo.height,b.w*photo.width/z,b.h*photo.height/z,0,0,W,H)
     mapColors(p,b.mode,b)
+    if(['press','mono'].includes(b.mode))renderPrint(p,b.mode,b,s,x,y)
     if(b.mode==='grain')grainBlur(p,b,s)
     if(b.feather)featherPatch(p,b)
     g.save();g.globalAlpha=b.mix/100
@@ -314,12 +333,13 @@ function drawBrushArea(g,b,w,h,preview){
     cache={photo,mask:makeLayer(w,h),done:0}
     if(preview)colorCache.set(b,cache)
   }
-  const key=[b.mode,b.dark,b.light,b.zoom,b.wave,...Object.keys(grainDefaults).map(k=>b[k])].join()
+  const key=[b.mode,b.dark,b.light,b.zoom,b.wave,...Object.keys({...grainDefaults,...printDefaults}).map(k=>b[k])].join()
   if(cache.key!==key){
     const source=makeLayer(w,h),p=source.getContext('2d')
     const z=b.zoom/100
     p.drawImage(photo,(1-z)*w/2,(1-z)*h/2,w*z,h*z)
     mapColors(p,b.mode,b)
+    if(['press','mono'].includes(b.mode))renderPrint(p,b.mode,b,Math.min(w,h))
     if(b.mode==='grain')grainBlur(p,b,Math.min(w,h))
     cache.key=key;cache.source=source
   }

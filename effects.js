@@ -26,3 +26,7 @@ effects.splice(3,0,
 effects.push({name:'Original',raw:true,values:[25,0,0,0]})
 
 effects.splice(effects.length-1,0,{name:'Grain Blur',grain:true,values:[25,0,0,0]})
+
+effects.splice(effects.length-1,0,
+  {name:'컬러 망점',print:'press',values:[25,0,0,0]},
+  {name:'흑백 블러',print:'mono',values:[25,0,0,0]})

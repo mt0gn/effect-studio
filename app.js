@@ -102,7 +102,8 @@ function select(i,reset=false){
   $('dots').hidden=!f.dots
   $('adjust').hidden=!!f.raw
   $('grainSettings').hidden=!f.grain
-  $('controls').hidden=!!f.grain
+  $('controls').hidden=!!(f.grain||f.print)
+  printUI('printPanel',printInputs,f.print,reset)
   if(f.grain&&reset)for(const [key,el] of Object.entries(grainInputs))setRange(el,grainDefaults[key])
   if(f.night){
     if(reset)delete f.customTint
@@ -121,6 +122,7 @@ function filter(canvas,limit,f,values,raw=false){
   const ctx=canvas.getContext('2d')
   ctx.drawImage(photo,0,0,w,h)
   if(raw||f.raw||(limit===Infinity&&$('backgroundMode').value!=='effect'))return
+  if(f.print)return renderPrint(ctx,f.print,limit===240?printDefaults:printSettings(),Math.min(w,h))
   if(f.grain)return grainBlur(ctx,limit===240?grainDefaults:currentGrain(),Math.min(w,h))
   const [ev,contrast,bloom,grain]=values
   if(f.lut) colorHeat(ctx,w,h,f,values,canvas!==base&&limit!==Infinity)
@@ -262,6 +264,7 @@ $('save').onclick=()=>{
     })
   }catch{alert('더 작은 사진으로 다시 시도하세요.')}
 }
+initPrint()
 initGrain()
 initRegions()
 initHeat()
