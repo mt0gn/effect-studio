@@ -41,7 +41,7 @@ function paperAdd(type,custom){
   paperSave()
   const [w,h,angle]=[[110,22,0],[26,110,0],[145,23,-22],[110,54,0],[54,110,0],[48,43,-9],[51,42,0],[47,38,0],[50,40,0]][type]
   const p={type,id:++paperSerial,img:null,x:type===4?.23:.5,y:type===3?.23:.5,
-    w,h,angle,zoom:type<3?148:110,panX:0,panY:0,rough:53,edge:8,fiber:60,
+    w,h,angle,zoom:type<3?148:110,panX:0,panY:0,rough:58,edge:9,variation:85,fiber:60,
     shadow:42,distance:8,ink:'#fffaf1',fx:'source',seed:Math.random(),...custom}
   if(type===3||type===4){
     const {iw,ih,mx,my}=paperBounds(p,photo.width,photo.height)
@@ -61,7 +61,7 @@ function initPaper(){
     }
     $('paperShapes').append(b)
   })
-  for(const [key,name,min,max] of [['zoom','사진 확대 (%)',100,450],['w','조각 너비',3,200],['h','조각 높이',3,200],['angle','회전 각도',-180,180],['rough','거칠기',0,100],['edge','종이 단면 두께',0,35],['fiber','섬유 질감',0,100],['shadow','그림자 강도',0,100],['distance','그림자 거리',0,45]]){
+  for(const [key,name,min,max] of [['zoom','사진 확대 (%)',100,450],['w','조각 너비',3,200],['h','조각 높이',3,200],['angle','회전 각도',-180,180],['rough','거칠기',0,100],['edge','종이 단면 두께',0,35],['variation','두께 변화',0,100],['fiber','섬유 질감',0,100],['shadow','그림자 강도',0,100],['distance','그림자 거리',0,45]]){
     const el=paperControls[key]=slider(['zoom','w','h','angle'].includes(key)?'paperTransform':'paperEdges',name,max,min)
     el.onpointerdown=paperSave;el.onkeydown=paperSave
     el.oninput=()=>{piece[key]=+el.value;setRange(el,el.value);refresh()}
@@ -115,7 +115,7 @@ function paperOutline(p,a,b){
   function add(x,y){pts.push([x,y]);path.lineTo(x,y)}
   function edge(x,y,X,Y,amt){
     const dx=X-x,dy=Y-y,len=Math.hypot(dx,dy)||1
-    const steps=amt?Math.min(1800,Math.ceil(len/S*125)):1
+    const steps=Math.max(1,Math.min(1800,Math.ceil(len/S*125)))
     let small=0
     const phase=rand()*20
     for(let n=0;n<steps;n++){
@@ -164,6 +164,42 @@ function paperImage(p,a,b,preview){
   if(preview)paperPreview.set(p,{img,key,c})
   return c
 }
+// The exposed paper follows its own seeded edge, independent of the photo mask.
+function tornBacking(p,pts,thick,side){
+  const outer=new Path2D(),rim=[],n=pts.length
+  const amount=p.variation/100
+  let winding=0
+  for(let i=0;i<n;i++){
+    const [x,y]=pts[i],[X,Y]=pts[(i+1)%n]
+    winding+=x*Y-X*y
+  }
+  const sign=winding<0?-1:1
+  function hash(k){
+    const v=Math.sin(k*127.1+p.seed*913.47)*43758.5453
+    return (v-Math.floor(v))*2-1
+  }
+  function noise(t){
+    const k=Math.floor(t),u=t-k
+    return hash(k)+(hash(k+1)-hash(k))*u*u*(3-2*u)
+  }
+  let distance=0
+  for(let i=0;i<n;i++){
+    const [x,y]=pts[i],[px,py]=pts[(i+n-1)%n]
+    distance+=Math.hypot(x-px,y-py)
+    const t=distance/side
+    // Estimate the normal over several samples to avoid spikes on fine fibres.
+    const [ax,ay]=pts[(i+n-5)%n],[bx,by]=pts[(i+5)%n]
+    const len=Math.hypot(bx-ax,by-ay)||1
+    const nx=sign*(by-ay)/len,ny=sign*(ax-bx)/len
+    const swell=.77+1.12*noise(t*9)+.61*noise(t*26+83)+.26*noise(t*91+274)+.16*hash(i+438)
+    const width=thick*((1-amount)+amount*Math.max(0,swell))
+    const X=x+nx*width,Y=y+ny*width
+    outer.lineTo(X,Y)
+    rim.push([X,Y,nx,ny,width])
+  }
+  outer.closePath()
+  return {outer,rim}
+}
 function drawPaper(canvas){
   if(original)return
   const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height,s=Math.min(w,h)
@@ -174,23 +210,19 @@ function drawPaper(canvas){
     g.lineJoin='round';g.fillStyle=g.strokeStyle=p.ink
     g.shadowColor='rgba(0,0,0,'+p.shadow/100+')'
     g.shadowBlur=s*.012;g.shadowOffsetX=dist*.45;g.shadowOffsetY=dist
-    g.fill(path)
-    if(thick){
-      g.lineWidth=thick*1.7;g.stroke(path)
-      g.shadowColor='transparent'
-      g.save();g.translate(-thick*.34,thick*.45)
-      g.lineWidth=thick*1.2;g.stroke(path);g.restore()
-    }
+    const backing=thick?tornBacking(p,pts,thick,s):null
+    g.fill(backing?backing.outer:path)
     g.shadowColor='transparent'
-    if(p.fiber&&thick){
-      const length=p.fiber*.01*thick
-      g.lineWidth=Math.max(.35,s*.00085)
-      for(const [x,y] of pts){
-        const dx=rand(),dy=rand()
-        g.globalAlpha=.35+rand()*.6
-        g.strokeStyle=rand()<-.31?'#726755':p.ink
-        g.beginPath();g.moveTo(x+dx*thick,y+dy*thick)
-        g.lineTo(x+dx*(thick+length*2.6),y+dy*(thick+length*2.6));g.stroke()
+    if(backing&&p.fiber){
+      g.lineWidth=s*.00078
+      for(const [x,y,nx,ny,width] of backing.rim){
+        const d=Math.min(width,thick)*p.fiber/100
+        if(!d)continue
+        const drift=rand()*d*.62,len=(rand()+.25)*d*.85
+        g.globalAlpha=.38+rand()*.57
+        g.strokeStyle=rand()<-.22?'#847969':p.ink
+        g.beginPath();g.moveTo(x-nx*d*.48,y-ny*d*.48)
+        g.lineTo(x+nx*len-ny*drift,y+ny*len+nx*drift);g.stroke()
       }
       g.globalAlpha=1
     }
