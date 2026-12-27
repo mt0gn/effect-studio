@@ -135,7 +135,9 @@ function layoutAction(op){
         if(l.id){
           c.id=++serial
           if(flipX!==flipY)c.angle=-l.angle
-          if(flipX)c.align=l.align==='left'?'right':'left'
+          if(flipX&&l.align!=='center')c.align=l.align==='left'?'right':'left'
+          if(flipY)c.labelSide=l.labelSide==='top'?'bottom':'top'
+          if(l.corner!=='all')c.corner=(flipY?(l.corner[0]==='t'?'b':'t'):l.corner[0])+(flipX?(l.corner[1]==='l'?'r':'l'):l.corner[1])
         }
         copies.push(c)
       }

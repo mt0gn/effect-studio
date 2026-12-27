@@ -181,15 +181,21 @@ nav button{padding:10px 3px;white-space:nowrap}
 <div id=stickers hidden>
 
 <div class=row><h2>스티커 추가</h2><button id=clear>전체 삭제</button></div>
+<p>흰 점을 끌면 크기가 바뀝니다. 모서리를 Shift와 함께 끌면 비율이 유지됩니다.</p>
 <div id=frames></div><details><summary>십자선 추가</summary><div id=shapes></div></details>
 <p>모양을 누를 때마다 추가됩니다. 사진 위에서 드래그하거나 목록에서 선택하세요.</p>
 <div class=row><h2 id=count></h2><button id=back>실행 취소</button></div>
 <div id=stickLayout></div><div id=layers></div>
 <div id=options>
 <div class=row id=actions><button id=copy>복제</button><button id=up>앞으로</button><button id=down>뒤로</button><button id=remove>삭제</button></div>
+<div id=frameDecor>
+<label class=row>박스 안쪽<select id=windowMode><option value=clear>투명</option><option value=photo>원본 사진</option></select></label>
+<label class=row>모서리 장식<select id=badge><option value=none>없음</option><option value=star>별</option><option value=burst>방사형 별</option><option value=square>사각형</option><option value=dot>원</option></select></label>
+<label class=row>장식 위치<select id=corner><option value=tr>오른쪽 위</option><option value=tl>왼쪽 위</option><option value=br>오른쪽 아래</option><option value=bl>왼쪽 아래</option><option value=all>네 모서리</option></select></label></div>
+<label class=row id=starStyle>별 표현<select id=starFill><option value=solid>채우기</option><option value=outline>윤곽선</option></select></label>
 <div id=labels><label>라벨 문구<input id=caption maxlength=90 placeholder="문구 입력"></label>
-<label class=row>라벨 위치<select id=align><option value=left>왼쪽</option><option value=right>오른쪽</option></select></label></div>
+<label class=row>라벨 위치<select id=labelSide><option value=top>위쪽</option><option value=bottom>아래쪽</option></select></label><label class=row>가로 정렬<select id=align><option value=left>왼쪽</option><option value=center>가운데</option><option value=right>오른쪽</option></select></label></div>
 <label class=row id=lineStyle>테두리<select id=dash><option value="">실선</option><option value="dot">점선</option></select></label>
 <label class=row>색상<input type=color value="#21ff9c" id=ink></label>
 <div id=inks></div></div>
-</div></aside></main><script src="sample.js"></script><script src="effects.js?v=11"></script><script src="stickers.js?v=10"></script><script src="heat.js?v=6"></script><script src="grain.js?v=9"></script><script src="print.js?v=11"></script><script src="regions.js?v=11"></script><script src="layout.js?v=10"></script><script src="app.js?v=11"></script></html>
+</div></aside></main><script src="sample.js"></script><script src="effects.js?v=11"></script><script src="ornaments.js?v=12"></script><script src="stickers.js?v=12"></script><script src="heat.js?v=6"></script><script src="grain.js?v=9"></script><script src="print.js?v=11"></script><script src="regions.js?v=11"></script><script src="layout.js?v=12"></script><script src="app.js?v=11"></script></html>

@@ -1,6 +1,9 @@
 const layers=[],undoStack=[],ranges={}
 let current,serial=0,drag
 const frames=[
+ ['window','사진 라벨','M2 4H34V23H2Z M2 23V28H17V23 M4 20L13 10L21 18L26 13L32 20'],
+ ['star','별','M18 1L22 10L33 11L25 18L27 28L18 23L9 28L11 18L3 11L14 10Z'],
+ ['burst','방사형 별','M18 0L20 10L29 3L24 12L35 15L24 18L29 27L20 20L18 30L16 20L7 27L12 18L1 15L12 12L7 3L16 10Z'],
  ['tag','라벨 박스','M3 8H33V27H3Z M3 8V3H16V8'],
  ['poster','전체 프레임','M1 6H35V29H1Z M1 6V1H22V6 M5 10H31V25H5Z'],
  ['box','사각형','M3 4H33V26H3Z'],
@@ -38,7 +41,8 @@ function selectLayer(l){
     $('up').disabled=l===layers.at(-1)
     $('down').disabled=l===layers[0]
     $('labels').hidden=!l.label
-    $('lineStyle').hidden=!!l.shape
+    decorUI(l)
+    $('lineStyle').hidden=!!l.shape||!!l.star
     $('caption').value=l.text
     for(const k of ['ink','align','dash'])$(k).value=l[k]
     for(const [k,el] of Object.entries(ranges)){
@@ -58,9 +62,11 @@ function addLayer(type,name,shape=0){
     angle:line?-30:0,weight:shape?4:2,opacity:100,glow:shape?5:0,
     label:tag||poster,text:tag?'Look_'+String(serial).padStart(2,'0'):poster?'FRAME 01':'',
     font:20,align:'left',dash:line?'dot':'',ink:tag?'#d57670':shape?'#21ff9c':'#42ff24'}
+  styleSticker(l)
   layers.push(l);selectLayer(l)
 }
 function initStickers(){
+  initDecor()
   for(const [type,name,path] of frames){
     const b=document.createElement('button')
     b.innerHTML='<svg viewBox="0 0 36 30"><path d="'+path+'"/></svg>'+name
@@ -117,7 +123,9 @@ function overlay(canvas){
     g.strokeStyle=g.fillStyle=g.shadowColor=l.ink
     g.lineWidth=s*l.weight/1000;g.shadowBlur=s*l.glow/1000;g.globalAlpha=l.opacity/100
     if(l.dash)g.setLineDash([g.lineWidth*1.4,g.lineWidth*2])
-    if(l.shape){
+    if(l.star){
+      drawStar(g,a,b,l.tips,l.inner/100,l.starFill==='outline')
+    }else if(l.shape){
       g.save();g.scale(a/100,a/100);g.lineWidth*=100/a
       g.stroke(new Path2D(shapes[l.shape][1]));g.restore()
     }else if(l.type==='line'){
@@ -131,44 +139,37 @@ function overlay(canvas){
       g.fillText('IR-CAM ACTIVE',-a*.92,-b*.89,a*1.7)
       g.textAlign='right';g.fillText('SCANNING...',a*.92,b*.92,a*1.7)
     }else{
+      if(l.windowMode==='photo'){
+        g.save();g.beginPath();g.rect(-a,-b,2*a,2*b);g.clip()
+        g.setTransform(1,0,0,1,0,0);g.shadowBlur=0
+        g.drawImage(photo,0,0,w,h);g.restore()
+      }
       g.strokeRect(-a,-b,2*a,2*b)
       if(l.type==='grid'){
         g.font='bold '+s*.021+'px monospace'
         g.fillText('SPECTRAL / 01',-a,-b-s*.02,2*a)
         for(let i=-4;i<=4;i++)g.fillRect(i*a/5,b,s*.002,s*(i%2?.009:.018))
       }
-      if(l.label&&l.text){
-        const f=s*l.font/1000
-        g.font='bold '+f+'px Arial, sans-serif'
-        const width=g.measureText(l.text).width+f*.6,left=l.align==='right'?a-width:-a
-        g.fillRect(left,-b-f*1.4,width,f*1.4)
-        const [red,green,blue]=[1,3,5].map(i=>parseInt(l.ink.slice(i,i+2),16))
-        g.fillStyle=red*.3+green*.59+blue*.11>145?'#080909':'#fff'
-        g.shadowBlur=0;g.textBaseline='middle';g.fillText(l.text,left+f*.3,-b-f*.67)
-      }
+      drawLabelAndBadge(g,l,a,b,s)
     }
     g.restore()
-    if(canvas===view&&editing===true&&current===l){
-      g.save();g.translate(w*l.x,h*l.y);g.rotate(r)
-      const d=s*.011
-      g.strokeStyle='#111';g.fillStyle='white';g.lineWidth=d*.15
-      for(const u of [-a,a])for(const v of b?[-b,b]:[0]){
-        g.fillRect(u-d/2,v-d/2,d,d);g.strokeRect(u-d/2,v-d/2,d,d)
-      }
-      g.restore()
-    }
   }
+  if(canvas===view&&editing===true&&current)drawHandles(g,current)
 }
 function moveSticker(u,v,start,shift){
   if(start){
     const w=view.width,h=view.height,pad=10*w/view.clientWidth
+    if(editing===true&&current){
+      const handle=handleAt(u,v)
+      if(handle){drag={handle,saved:false};return}
+    }
     const hits=[]
     for(const l of [...layers].reverse()){
       const {a,b,r,s}=bounds(l,w,h)
       const dx=(u-l.x)*w,dy=(v-l.y)*h
       const X=dx*Math.cos(r)+dy*Math.sin(r),Y=dy*Math.cos(r)-dx*Math.sin(r)
       const ex=Math.abs(X)-a,ey=Math.abs(Y)-b
-      const label=l.label&&l.text&&Y< -b&&Y> -b-s*l.font*.0014&&Math.abs(X)<a
+      const label=hitLabel(l,X,Y,a,b,s)
       if(label||(ex<=pad&&ey<=pad))hits.push({l,edge:label||ex>=-pad||ey>=-pad||l.shape})
     }
     const hit=hits.find(t=>t.edge)||hits.find(t=>t.l===current)||hits[0]
@@ -180,6 +181,7 @@ function moveSticker(u,v,start,shift){
     drag={dx:current.x-u,dy:current.y-v,saved:false}
   }else if(drag&&current){
     if(!drag.saved){snapshot();drag.saved=true}
+    if(drag.handle){resizeSticker(drag.handle,u,v,shift);return}
     shiftLayout(u,v)
     paint()
   }
