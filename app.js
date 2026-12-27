@@ -32,6 +32,10 @@ let editing=false
 function tab(on){
   $('colorCursor').hidden=true
   editing=on
+  paperDrag=null;freeDrawing=false
+  $('collage').hidden=on!=='paper'
+  $('paperTab').setAttribute('aria-pressed',on==='paper')
+  if(on==='paper')paperUI()
   switchLayout()
   $('fx').hidden=!!on;$('stickers').hidden=on!==true
   $('regions').hidden=on!=='region'
@@ -175,7 +179,9 @@ function paint(){
   view.width=base.width;view.height=base.height
   view.getContext('2d').drawImage(base,0,0)
   drawRegions(view)
+  drawPaper(view)
   overlay(view)
+  paperGuides()
   regionGuides()
   guides()
   drawLayout()
@@ -234,6 +240,7 @@ view.onpointerdown=e=>{
   view.setPointerCapture(e.pointerId);move(e,true)
 }
 view.onlostpointercapture=()=>{
+  finishPaper()
   endLayoutDrag()
   finishRegion()
   if(heatDragging){heatDragging=false;schedule()}
@@ -246,6 +253,7 @@ function move(e,start=false){
   if(effects[active].lut && !editing){
     heatMove(u,v,start)
   }else if(editing==='region')moveRegion(u,v,start,e.shiftKey)
+  else if(editing==="paper")movePaper(u,v,start)
   else moveSticker(u,v,start,e.shiftKey)
 }
 $('save').onclick=()=>{
@@ -255,15 +263,17 @@ $('save').onclick=()=>{
     const c=document.createElement('canvas')
     filter(c,Infinity,effects[active],inputs.map(el=>+el.value))
     drawRegions(c)
+    drawPaper(c)
     overlay(c)
     const a=document.createElement('a')
-    a.download=(boxes.length||$('backgroundMode').value!=='effect'?'Color-Regions':effects[active].name)+'.png'
+    a.download=pieces.length?"Collage.png":(boxes.length||$('backgroundMode').value!=='effect'?'Color-Regions':effects[active].name)+'.png'
     c.toBlob(blob=>{
       if(!blob)return alert('더 작은 사진으로 다시 시도하세요.')
       a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
     })
   }catch{alert('더 작은 사진으로 다시 시도하세요.')}
 }
+initPaper()
 initPrint()
 initGrain()
 initRegions()

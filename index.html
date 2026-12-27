@@ -123,6 +123,16 @@ nav button{padding:10px 3px;white-space:nowrap}
 
 #focusPoster{width:100%;color:var(--mint);border-color:#407660}
 #focusPoster i{width:34px;height:27px;background:radial-gradient(#210319 35%,transparent 40%) 0 0/5px 5px,linear-gradient(120deg,#ec2665,#fff3ce);border:1px solid white}
+
+#paperShapes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}
+#collage button{font-size:12px;padding:9px 5px;flex:1}
+#collage .row{margin-top:10px;gap:6px}
+#collage select{min-width:0;max-width:56%}
+#paperShapes button{flex-direction:column}
+#paperShapes svg{color:var(--mint);width:40px;height:31px;stroke-width:1.3;fill:#57ffb51a}
+#collage [aria-pressed=true]{color:var(--mint);border-color:var(--mint);background:#20342c}
+#collage hr{margin:18px 0}
+#paperUndo{max-width:80px}
 </style>
 <header><img src="studio-180.png" alt="" width="42" height="42"><strong>Effect Studio</strong>
 <input hidden type=file id=file accept="image/jpeg,image/png,image/webp,image/avif">
@@ -131,7 +141,21 @@ nav button{padding:10px 3px;white-space:nowrap}
 <main><section><div class=row><span class=meta id=info></span><button id=compare aria-pressed=false><svg viewBox="0 0 24 24"><path d="M2 5h20v14H2zM12 2v20" /><path fill="currentColor" d="M3 6h8v12H3z"/></svg>원본 보기</button></div>
 <div id=stage><canvas id=view></canvas><div id=colorCursor hidden></div><div id=cursor hidden><i></i></div></div>
 <footer><span id=status>샘플 사진</span><span>사진 드롭 또는 Ctrl + V</span></footer></section>
-<aside><nav><button id=fxTab aria-pressed=true>효과</button><button id=regionTab aria-pressed=false>부분 효과</button><button id=stTab aria-pressed=false>스티커</button></nav>
+<aside><nav><button id=fxTab aria-pressed=true>효과</button><button id=regionTab aria-pressed=false>부분 효과</button><button id=stTab aria-pressed=false>스티커</button><button id=paperTab aria-pressed=false>콜라주</button></nav>
+<div id=collage hidden>
+<div class=row><h2>종이 조각 추가</h2><button id=paperUndo>실행 취소</button></div>
+<div id=paperShapes></div>
+<p id=paperHint>모양을 누르면 현재 사진으로 시작합니다. 다른 사진을 조각 안에 넣을 수도 있어요.</p>
+<div id=paperPanel hidden>
+<div class=row><select id=paperList aria-label="종이 조각"></select><button id=paperCopy>복제</button><button id=paperDelete>삭제</button></div>
+<div class=row><button id=paperUp>앞으로</button><button id=paperDown>뒤로</button><button id=paperSeed>다시 찢기</button></div>
+<hr><div class=row><button id=paperMove>조각 이동</button><button id=paperPan>사진 이동</button></div>
+<div class=row><button id=paperUpload>다른 사진 넣기</button><button id=paperOriginal>현재 사진 사용</button></div>
+<input type=file id=paperFile hidden accept="image/png,image/jpeg,image/webp,image/avif">
+<label class=row>조각 안의 효과<select id=paperFx><option value=source>원본</option><option value=gray>흑백</option><option value=negative>흑백 반전</option><option value=press>컬러 망점</option><option value=dots>흑백 망점</option></select></label>
+<div id=paperTransform></div>
+<hr><div class=row><h2>찢어진 가장자리</h2><input id=paperInk type=color value="#fffaf1" aria-label="종이 단면 색"></div>
+<div id=paperEdges></div></div></div>
 <div id=fx><h2>효과</h2><div id=list></div><hr>
 <div id=adjust><div class=row><h2>세부 조정</h2><button id=reset>↺ 초기화</button></div>
 <div id=thermal hidden>
@@ -198,4 +222,4 @@ nav button{padding:10px 3px;white-space:nowrap}
 <label class=row id=lineStyle>테두리<select id=dash><option value="">실선</option><option value="dot">점선</option></select></label>
 <label class=row>색상<input type=color value="#21ff9c" id=ink></label>
 <div id=inks></div></div>
-</div></aside></main><script src="sample.js"></script><script src="effects.js?v=11"></script><script src="ornaments.js?v=12"></script><script src="stickers.js?v=12"></script><script src="heat.js?v=6"></script><script src="grain.js?v=9"></script><script src="print.js?v=11"></script><script src="regions.js?v=11"></script><script src="layout.js?v=12"></script><script src="app.js?v=11"></script></html>
+</div></aside></main><script src="sample.js"></script><script src="effects.js?v=11"></script><script src="ornaments.js?v=12"></script><script src="stickers.js?v=12"></script><script src="heat.js?v=6"></script><script src="grain.js?v=9"></script><script src="print.js?v=11"></script><script src="regions.js?v=11"></script><script src="layout.js?v=13"></script><script src="collage.js?v=13"></script><script src="app.js?v=13"></script></html>
