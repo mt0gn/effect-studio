@@ -177,8 +177,9 @@ function filter(canvas,limit,f,values,raw=false){
 }
 function paint(){
   view.width=base.width;view.height=base.height
-  view.getContext('2d').drawImage(base,0,0)
-  drawRegions(view)
+  view.classList.toggle('transparent',$('hideBG').checked||original===false&&photo?.hasAlpha)
+  if(original||!$('hideBG').checked)view.getContext('2d').drawImage(base,0,0)
+  drawRegions(view,boxes,$('hideBG').checked)
   drawPaper(view)
   overlay(view)
   paperGuides()
@@ -192,6 +193,7 @@ function render(){
   $('compare').lastChild.textContent=original?'효과 보기':'원본 보기'
   if(effects[active].night)effects[active].customTint=$('tint').value
   filter(base,1400,effects[active],inputs.map(el=>+el.value),original)
+  applyGraphics(base)
   paint()
 }
 let pending
@@ -204,25 +206,19 @@ async function loadPhoto(file){
   if(file&&!/^image\/(jpeg|png|webp|avif)$/.test(file.type))return alert('JPG, PNG, WebP, AVIF 사진을 선택하세요.')
   try{
     const img=new Image()
-    img.src=file?URL.createObjectURL(file):sample
-    try{await img.decode()}finally{if(file)URL.revokeObjectURL(img.src)}
+    img.src=file?await readURL(file):sample
+    await img.decode()
     for(const b of boxes)if(b.circle){
       const d=Math.min(b.w*view.width,b.h*view.height)/Math.min(view.width,view.height)*Math.min(img.width,img.height)
       b.w=d/img.width;b.h=d/img.height
       b.x=Math.min(1-b.w,b.x);b.y=Math.min(1-b.h,b.y)
     }
-    photo=img;setupHeat(effects[active],false)
-    $('info').textContent=img.width+' × '+img.height+' px'
+    img.hasAlpha=file?.type==='image/png';photo=img;setupHeat(effects[active],false)
     $('status').textContent=file?file.name.slice(0,20):'샘플 사진'
-    $('list').replaceChildren()
-    effects.forEach((f,i)=>{
-      const button=document.createElement('button'),thumb=document.createElement('canvas')
-      filter(thumb,240,f,f.values)
-      button.append(thumb,f.name);button.onclick=()=>select(i)
-      $('list').append(button)
-    })
+    projectPhotoUI()
     original=false;render()
     Array.from($('list').children).forEach((b,j)=>b.setAttribute('aria-pressed',j===active))
+    projectLoaded(img)
     return img
   }catch(e){console.error(e);alert('사진을 열 수 없습니다. 다른 사진을 선택하세요.')}
 }
@@ -257,12 +253,7 @@ function move(e,start=false){
   else if(editing==="paper")movePaper(u,v,start)
   else moveSticker(u,v,start,e.shiftKey)
 }
-function resultCanvas(paperOnly=false){
- const c=document.createElement('canvas')
- if(paperOnly){c.width=photo.naturalWidth;c.height=photo.naturalHeight;drawPaper(c,[piece])}
- else{filter(c,Infinity,effects[active],inputs.map(el=>+el.value));drawRegions(c);drawPaper(c);overlay(c)}
- return c
-}
+function resultCanvas(paperOnly=false){return composeAsset(paperOnly?'paper':'full')}
 $('save').onclick=()=>{
   if(!photo)return
   if(original){original=false;render()}
@@ -276,6 +267,7 @@ $('save').onclick=()=>{
     })
   }catch{alert('더 작은 사진으로 다시 시도하세요.')}
 }
+initStudio()
 initPaper()
 initPrint()
 initGrain()
@@ -283,6 +275,9 @@ initRegions()
 initHeat()
 initStickers()
 initLayout()
+initGraphics()
+initMasks()
+initProjects()
 select(0)
 
 const formaToken=location.hash.match(/^#forma=([a-f0-9-]{36})$/)?.[1]
@@ -296,6 +291,10 @@ window.addEventListener('message',async e=>{
  if(e.origin!==location.origin||!e.data)return
  const {token,type,blob,name,message}=e.data
  if(formaToken&&token===formaToken&&e.source===opener&&type==='source'&&blob instanceof Blob){
+  if(e.data.project){
+    try{await openProject(e.data.project);linkedPhoto=photo;queueSave();return}
+    catch{notifyES('편집 설정 복구 실패 · PNG로 열었습니다.')}
+  }
   const loaded=await loadPhoto(new File([blob],name||'Forma',{type:blob.type}))
   if(loaded)linkedPhoto=loaded
   return
@@ -312,18 +311,21 @@ function sendWhenReady(){
  if(!delivery?.ready||!delivery.blob||delivery.sent)return
  delivery.sent=true
  const {target,token,blob,mode}=delivery
- target.postMessage({type:'result',token,blob,mode},location.origin)
+ target.postMessage({type:'result',token,blob,mode:delivery.label?'paper':mode,label:delivery.label,project:delivery.project,batch:delivery.batch},location.origin)
 }
 function linkedForma(){return formaToken&&opener&&!opener.closed&&photo&&photo===linkedPhoto}
 $('toForma').onclick=()=>{
  if(!photo)return alert('사진을 먼저 열어 주세요.')
  if(location.protocol==='file:')return alert('GitHub Pages에서 이용해 주세요.')
  const linked=!!linkedForma()
- for(const b of $('formaDialog').querySelectorAll('[data-send]'))b.hidden=b.dataset.send==='paper'?!piece:!linked&&b.dataset.send!=='new'
+ for(const b of $('formaDialog').querySelectorAll('[data-send]')){
+   const key=b.dataset.send
+   b.hidden=key==='new'||key==='batch'?false:['add','replace'].includes(key)?!linked:!selectedAssets().some(a=>a[0]===key)
+ }
  $('formaNotice').textContent=delivery?'전송 중…':linked?'원본 크기로 전달해요. Forma의 자르기와 스타일은 유지됩니다.':'새 Forma 프로젝트로 열어요.'
  $('formaDialog').showModal()
 }
-for(const b of $('formaDialog').querySelectorAll('[data-send]'))b.onclick=()=>{
+for(const b of $('formaDialog').querySelectorAll('[data-send]'))b.onclick=async()=>{
  if(delivery)return
  const mode=b.dataset.send,standalone=mode==='new'||!linkedForma()
  if(standalone&&mode==='replace')return finishForma('원래 탭을 다시 확인하세요.')
@@ -335,13 +337,10 @@ for(const b of $('formaDialog').querySelectorAll('[data-send]'))b.onclick=()=>{
  $('formaNotice').textContent='전송 중…'
  try{
   if(original){original=false;render()}
-  const canvas=resultCanvas(mode==='paper')
-  canvas.toBlob(blob=>{
-   if(delivery!==task)return
-   if(!blob)return finishForma('이미지 크기를 줄여 주세요.')
-   task.blob=blob;sendWhenReady()
-  })
- }catch{finishForma('이미지를 만들 수 없어요. 크기를 확인하세요.')}
+  await buildDelivery(task)
+  if(delivery===task)sendWhenReady()
+ }catch(err){if(delivery===task)finishForma(err.message||'이미지를 만들 수 없어요.')}
 }
+if(formaToken)autoKey='forma'
 if(formaToken&&opener)opener.postMessage({type:'ready',token:formaToken},location.origin)
-else loadPhoto()
+else startStudio()

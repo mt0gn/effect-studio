@@ -219,15 +219,15 @@ function mapColors(ctx,mode,b){
   }
   ctx.putImageData(frame,0,0)
 }
-function drawRegions(canvas){
+function drawRegions(canvas,subset=boxes,skipBG=false){
   if(original)return
   const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height,s=Math.min(w,h)
   const bg=$('backgroundMode').value
-  if(bg!=='effect'){
+  if(!skipBG&&bg!=='effect'){
     g.clearRect(0,0,w,h);g.drawImage(photo,0,0,w,h);mapColors(g,bg)
     if(bg==='mono')renderPrint(g,bg,printSettings(),s)
   }
-  for(const b of boxes){
+  for(const b of subset){
     if(!b.w||!b.h)continue
     const x=Math.round(b.x*w),y=Math.round(b.y*h)
     const W=Math.max(1,Math.round(b.w*w)),H=Math.max(1,Math.round(b.h*h))

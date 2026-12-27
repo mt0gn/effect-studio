@@ -140,20 +140,62 @@ nav button{padding:10px 3px;white-space:nowrap}
 #formaDialog [hidden]{display:none}
 #toForma,#formaDialog [data-send="add"]{background:#674ce4;color:white}
 @media(max-width:510px){header strong{display:none}header{justify-content:space-between}}
+
+.checks,#view.transparent{background:repeating-conic-gradient(#383a40 0 25%,#25272c 0 50%) 0/18px 18px}
+.bar,.inline{display:flex;align-items:center;gap:5px;margin:0}
+.bar button,.studio button,.toolbox button{padding:8px 10px;font-size:12px}
+.bar button:disabled{opacity:.5}
+#assetBtn{color:var(--mint)}
+.studio{background:#202126;color:white;border:1px solid #45464b;border-radius:14px;padding:22px;width:min(94vw,390px)}
+.studio::backdrop{background:#000a}
+.studio .close{float:right}
+.studio h2{margin-bottom:25px}
+.studio label{margin:14px 0}
+.studio select{display:block;width:100%;margin-top:6px}
+#assetView{height:220px;display:grid;place-items:center}
+#assetView canvas{max-width:100%;max-height:220px}
+#assetSave{color:#111;background:var(--mint)}
+.toolbox{border-block:1px solid var(--line);padding:12px 0;margin:12px 0}
+.toolbox summary{font-weight:bold;color:var(--mint)}
+.toolbox .row{margin:8px 0;gap:5px;flex-wrap:wrap}
+.toolbox select{max-width:100%}
+.toolbox button[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
+.toolbox input[type=text]{width:100%;padding:8px}
+.toolbox label{margin:12px 0}
+#noticeES{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);padding:10px 16px;background:#163d32;color:white;z-index:12;border-radius:8px;pointer-events:none}
+@media(max-width:900px){#info{display:none}.bar button{padding:7px}footer span:last-child{display:none}header{gap:4px}header button{padding:7px}header button svg{display:none}}
 </style>
 <header><img src="studio-180.png" alt="" width="42" height="42"><strong>Effect Studio</strong>
 <input hidden type=file id=file accept="image/jpeg,image/png,image/webp,image/avif">
 <button id=openFile><svg viewBox="0 0 24 24"><path d="M12 16V3m-6 6 6-6 6 6M3 15v6h18v-6"/></svg>사진 열기</button>
-<button id=save><svg viewBox="0 0 24 24"><path d="M12 3v13m-6-6 6 6 6-6M3 15v6h18v-6"/></svg>PNG 저장</button><button id="toForma">Forma ↗</button></header>
+<button id=save><svg viewBox="0 0 24 24"><path d="M12 3v13m-6-6 6 6 6-6M3 15v6h18v-6"/></svg>PNG 저장</button><button id="toForma">Forma ↗</button></header><div id=noticeES hidden role=status></div>
+
+<dialog id=assetDialog class=studio><button class=close>닫기</button><h2>투명 소재</h2>
+<label>내보낼 항목<select id=assetKind></select></label>
+<label>PNG 크기<select id=assetSize><option value=canvas>원본 캔버스 유지</option><option value=crop>소재에 맞춰 자르기</option></select></label>
+<div id=assetView class=checks></div><p id=assetInfo role=status></p>
+<div class=row><button id=assetSave>PNG 저장</button><button id=assetCopy>이미지 복사</button><button id=assetForma>Forma ↗</button></div>
+</dialog>
+<dialog id=projectDialog class=studio><button class=close>닫기</button><h2>프로젝트</h2>
+<p>사진과 편집 설정을 함께 보관합니다. 자동 저장은 이 브라우저에서만 사용할 수 있습니다.</p>
+<div class=row><button id=writeJSON>JSON 저장</button><button id=readJSON>JSON 열기</button></div>
+<input hidden id=jsonFile type=file accept=".json,application/json">
+<label class=inline><input id=autoSave type=checkbox checked> 브라우저 자동 저장</label>
+<button id=recover>마지막 자동 저장 복구</button><button id=recoverForma>Forma에서 편집한 최근 작업 복구</button><p id=projectInfo role=status></p>
+</dialog>
 <dialog id="formaDialog"><button style="float:right" onclick="this.closest('dialog').close()">닫기</button><strong>Forma로 보내기</strong>
 <p id="formaNotice" role="status"></p>
 <button data-send="add">새 레이어로 추가</button>
 <button data-send="replace">원래 이미지 교체</button>
 <button data-send="paper">선택한 종이 조각만 · 투명 PNG</button>
+<button data-send="sticker">선택한 스티커만 · 투명 PNG</button>
+<button data-send="region">선택한 부분 효과만 · 투명 PNG</button>
+<button data-send="batch">각각 독립 레이어로 보내기</button>
+<p>전체 편집본은 재편집을 위해 원본과 설정도 함께 전달합니다. 개별 소재는 PNG로 전송합니다.</p>
 <button data-send="new">새 도안으로 열기 ↗</button></dialog>
-<main><section><div class=row><span class=meta id=info></span><button id=compare aria-pressed=false><svg viewBox="0 0 24 24"><path d="M2 5h20v14H2zM12 2v20" /><path fill="currentColor" d="M3 6h8v12H3z"/></svg>원본 보기</button></div>
+<main><section><div class=row><span class=meta id=info></span><div class=bar><button id=undoAll title="실행 취소" aria-label="실행 취소">↶</button><button id=redoAll title="다시 실행" aria-label="다시 실행">↷</button><button id=projectBtn>프로젝트</button><button id=assetBtn>소재 저장</button></div><button id=compare aria-pressed=false><svg viewBox="0 0 24 24"><path d="M2 5h20v14H2zM12 2v20" /><path fill="currentColor" d="M3 6h8v12H3z"/></svg>원본 보기</button></div>
 <div id=stage><canvas id=view></canvas><div id=colorCursor hidden></div><div id=cursor hidden><i></i></div></div>
-<footer><span id=status>샘플 사진</span><span>사진 드롭 또는 Ctrl + V</span></footer></section>
+<footer><label class=inline><input type=checkbox id=hideBG> 배경 숨기기</label><span id=saveFlag role=status></span><span id=status>샘플 사진</span></footer></section>
 <aside><nav><button id=fxTab aria-pressed=true>효과</button><button id=regionTab aria-pressed=false>부분 효과</button><button id=stTab aria-pressed=false>스티커</button><button id=paperTab aria-pressed=false>콜라주</button></nav>
 <div id=collage hidden>
 <div class=row><h2>종이 조각 추가</h2><button id=paperUndo>실행 취소</button></div>
@@ -168,7 +210,7 @@ nav button{padding:10px 3px;white-space:nowrap}
 <label class=row>조각 안의 효과<select id=paperFx><option value=source>원본</option><option value=gray>흑백</option><option value=negative>흑백 반전</option><option value=press>컬러 망점</option><option value=dots>흑백 망점</option></select></label>
 <div id=paperTransform></div>
 <hr><div class=row><h2>찢어진 가장자리</h2><input id=paperInk type=color value="#fffaf1" aria-label="종이 단면 색"></div>
-<div id=paperEdges></div></div></div>
+<div id=paperExtensions></div><div id=paperEdges></div></div></div>
 <div id=fx><h2>효과</h2><div id=list></div><hr>
 <div id=adjust><div class=row><h2>세부 조정</h2><button id=reset>↺ 초기화</button></div>
 <div id=thermal hidden>
@@ -235,4 +277,4 @@ nav button{padding:10px 3px;white-space:nowrap}
 <label class=row id=lineStyle>테두리<select id=dash><option value="">실선</option><option value="dot">점선</option></select></label>
 <label class=row>색상<input type=color value="#21ff9c" id=ink></label>
 <div id=inks></div></div>
-</div></aside></main><script src="sample.js"></script><script src="effects.js?v=11"></script><script src="ornaments.js?v=12"></script><script src="stickers.js?v=12"></script><script src="heat.js?v=6"></script><script src="grain.js?v=9"></script><script src="print.js?v=11"></script><script src="regions.js?v=11"></script><script src="layout.js?v=13"></script><script src="collage.js?v=15"></script><script src="app.js?v=14"></script></html>
+</div></aside></main><script src="sample.js"></script><script src="effects.js?v=11"></script><script src="ornaments.js?v=12"></script><script src="stickers.js?v=16"></script><script src="heat.js?v=6"></script><script src="grain.js?v=9"></script><script src="print.js?v=11"></script><script src="regions.js?v=16"></script><script src="layout.js?v=16"></script><script src="collage.js?v=16"></script><script src="studio.js?v=16"></script><script src="graphics.js?v=16"></script><script src="masks.js?v=16"></script><script src="projects.js?v=16"></script><script src="app.js?v=16"></script></html>

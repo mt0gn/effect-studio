@@ -113,10 +113,10 @@ function bounds(l,w,h){
   const s=Math.min(w,h),a=l.width*(l.shape?s:w)/200
   return {s,a,b:l.shape?a:l.type==='line'?0:h*l.height/200,r:l.angle*Math.PI/180}
 }
-function overlay(canvas){
+function overlay(canvas,subset=layers){
   if(original)return
   const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height
-  for(const l of layers){
+  for(const l of subset){
     const {s,a,b,r}=bounds(l,w,h)
     g.save()
     g.translate(w*l.x,h*l.y);g.rotate(r)

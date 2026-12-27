@@ -1,0 +1,119 @@
+let noticeTimer
+function notifyES(msg){
+  $('noticeES').textContent=msg;$('noticeES').hidden=false
+  clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('noticeES').hidden=true,3500)
+}
+function pngBlob(c){
+  return new Promise((ok,fail)=>c.toBlob(b=>b?ok(b):fail(Error('PNG 생성 실패')),'image/png'))
+}
+function downloadES(blob,name){
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(blob);link.download=name;link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
+function trimAsset(canvas){
+  const w=canvas.width,h=canvas.height,g=canvas.getContext('2d')
+  let left=w,right=-1,top=h,bottom=-1
+  for(let y=0;y<h;y+=256){
+    const data=g.getImageData(0,y,w,Math.min(h-y,256)).data
+    for(let i=3;i<data.length;i+=4)if(data[i]){
+      const n=i>>2,x=n%w,row=y+Math.floor(n/w)
+      if(x<left)left=x;if(x>right)right=x
+      if(row<top)top=row;if(row>bottom)bottom=row
+    }
+  }
+  if(right<0)throw Error('표시할 픽셀이 없습니다. 영역을 칠하거나 위치를 확인하세요.')
+  const result=makeLayer(right-left+1,bottom-top+1)
+  result.getContext('2d').drawImage(canvas,-left,-top)
+  return result
+}
+function composeAsset(kind,item,crop=false){
+  const was=original
+  original=false
+  try{
+    const c=makeLayer(photo.naturalWidth,photo.naturalHeight)
+    if(kind==='paper')drawPaper(c,[item||piece])
+    else if(kind==='sticker')overlay(c,[item||current])
+    else if(kind==='region')drawRegions(c,[item||boxes[boxIndex]],true)
+    else{
+      const hidden=$('hideBG').checked
+      if(!hidden||kind==='effect'||kind==='graphic'){
+        filter(c,Infinity,effects[active],inputs.map(el=>+el.value))
+        if(kind==='graphic')applyGraphics(c,[item])
+        else if(kind!=='effect')applyGraphics(c)
+      }
+      if(kind==='full'){drawRegions(c,boxes,hidden);drawPaper(c);overlay(c)}
+    }
+    return crop?trimAsset(c):c
+  }finally{original=was}
+}
+function selectedAssets(){
+  return [['paper','종이 조각',piece],['sticker','스티커',current],['region','부분 효과',boxes[boxIndex]]].filter(a=>a[2])
+}
+function assetPreview(){
+  const key=$('assetKind').value
+  $('assetView').replaceChildren()
+  try{
+    const c=composeAsset(key,null,$('assetSize').value==='crop')
+    $('assetView').append(c)
+    $('assetInfo').textContent=c.width+' × '+c.height+' px · 체크무늬는 저장되지 않습니다.'
+  }catch(e){$('assetInfo').textContent=e.message}
+  for(const id of ['assetCopy','assetSave','assetForma'])$(id).disabled=!$('assetView').firstChild
+  $('assetForma').hidden=key==='full'
+}
+function initStudio(){
+  for(const b of document.querySelectorAll('.studio .close'))b.onclick=()=>{b.closest('dialog').close()}
+  $('hideBG').onchange=refresh
+  $('assetBtn').onclick=()=>{
+    if(!photo)return
+    const choices=selectedAssets().map(([k,label])=>new Option('선택한 '+label,k))
+    $('assetKind').replaceChildren(...choices,new Option('전체 편집본','full'))
+    const key=editing===true?'sticker':editing==='region'?'region':editing==='paper'?'paper':'full'
+    if(choices.some(o=>o.value===key))$('assetKind').value=key
+    $('assetDialog').showModal();assetPreview()
+  }
+  $('assetKind').onchange=$('assetSize').onchange=assetPreview
+  $('assetDialog').onclose=()=>$('assetView').replaceChildren()
+  $('assetSave').onclick=async()=>downloadES(await pngBlob($('assetView').firstChild),$('assetKind').value+'.png')
+  $('assetCopy').onclick=async()=>{
+    try{
+      await navigator.clipboard.write([new ClipboardItem({'image/png':pngBlob($('assetView').firstChild)})])
+      $('assetInfo').textContent='투명 PNG를 복사했습니다.'
+    }catch{$('assetInfo').textContent='클립보드 권한을 확인하거나 PNG로 저장하세요.'}
+  }
+  $('assetForma').onclick=()=>{
+    const key=$('assetKind').value
+    $('assetDialog').close();$('toForma').click()
+    if($('formaDialog').open)$('formaDialog').querySelector('[data-send="'+key+'"]').click()
+  }
+}
+async function buildDelivery(task){
+  const kind=task.mode
+  const one=selectedAssets().find(([key])=>key===kind)
+  if(one){
+    task.label=one[1]
+    task.blob=await pngBlob(composeAsset(kind,one[2]))
+  }else if(kind==='batch'){
+    const items=[]
+    const append=async(name,canvas,blend)=>{items.push({name,blob:await pngBlob(canvas),blend});canvas.width=0}
+    if(!$('hideBG').checked){
+      const bg=composeAsset('effect')
+      drawRegions(bg,[])
+      await append(effects[active].name,bg)
+      for(const [i,fx] of graphics.entries()){
+        const c=composeAsset('effect')
+        applyGraphics(c,graphics.slice(0,i+1));drawRegions(c,[])
+        await append(graphicNames[fx.kind],c)
+      }
+    }
+    for(const [i,b] of boxes.entries())await append('부분 효과 '+(i+1),composeAsset('region',b))
+    for(const p of pieces)await append(paperTypes[p.type][0]+' '+p.id,composeAsset('paper',p),p.blend)
+    for(const l of layers)await append(l.name+' '+l.id,composeAsset('sticker',l))
+    if(!items.length)throw Error('전송할 레이어가 없습니다.')
+    task.batch=items
+    task.blob=task.batch[0].blob
+  }else{
+    task.project=packProject()
+    task.blob=await pngBlob(resultCanvas())
+  }
+}

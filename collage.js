@@ -22,6 +22,7 @@ function paperUI(){
   $('paperHint').textContent=freeDrawing?'사진 위에 원하는 조각의 윤곽을 그리세요. 손을 떼면 자동으로 닫힙니다.':!piece?'모양을 눌러 현재 사진으로 시작하세요. 다른 사진도 넣을 수 있어요.':panPaper?'조각 안을 끌어 사진 위치를 바꾸세요. 더 넓게 이동하려면 확대하세요.':'안쪽을 끌면 이동하고 흰 점을 끌면 크기가 바뀝니다. 사진 이동으로 안쪽 구도를 바꾸세요.'
   $('paperShapes').lastChild.setAttribute('aria-pressed',freeDrawing)
   if(!piece)return
+  maskUI()
   $('paperList').replaceChildren(...pieces.map((p,i)=>new Option((i+1)+' · '+paperTypes[p.type][0]+(p.img?' / 외부 사진':''),p.id)))
   $('paperList').value=piece.id
   $('paperUp').disabled=piece===pieces.at(-1)
@@ -33,14 +34,14 @@ function paperUI(){
   for(const [key,el] of Object.entries(paperControls))setRange(el,piece[key])
 }
 function paperSelect(p,pan=false){
-  piece=p;freeDrawing=false;panPaper=pan
+  maskTool="";maskDraft=[];paperMulti.clear();piece=p;freeDrawing=false;panPaper=pan
   paperUI()
   if(original){original=false;render()}else if(photo)paint()
 }
 function paperAdd(type,custom){
   paperSave()
-  const [w,h,angle]=[[110,22,0],[26,110,0],[145,23,-22],[110,54,0],[54,110,0],[48,43,-9],[51,42,0],[47,38,0],[50,40,0]][type]
-  const p={type,id:++paperSerial,img:null,x:type===4?.23:.5,y:type===3?.23:.5,
+  const [w,h,angle]=[[110,22,0],[26,110,0],[145,23,-22],[110,54,0],[54,110,0],[48,43,-9],[51,42,0],[47,38,0],[50,40,0]][type]||[39,37,5]
+  const p={type,mask:[],inverse:false,rotation:0,opacity:100,texture:0,soft:0,blend:'source-over',id:++paperSerial,img:null,x:type===4?.23:.5,y:type===3?.23:.5,
     w,h,angle,zoom:type<3?148:110,panX:0,panY:0,rough:58,edge:9,variation:85,fiber:60,
     shadow:42,distance:8,ink:'#fffaf1',fx:'source',seed:Math.random(),...custom}
   if(type===3||type===4){
@@ -91,21 +92,23 @@ function initPaper(){
   $('paperFile').onchange=async e=>{
     const target=piece,file=e.target.files[0];e.target.value=''
     if(!file)return
-    const img=new Image();img.src=URL.createObjectURL(file)
+    const img=new Image();img.src=await readURL(file)
     try{
       await img.decode()
       if(!pieces.includes(target))return
-      paperSave();target.img=img;target.panX=target.panY=0;target.zoom=105;paperSelect(target,true)
+      paperSave();target.img=img;target.panX=target.panY=0;target.zoom=105;paperSelect(target,true);checkpoint()
     }catch{alert('사진을 읽지 못했습니다. 다른 파일을 선택하세요.')}
-    finally{URL.revokeObjectURL(img.src)}
+
   }
 }
 function paperBounds(p,w,h){
   const a=w*p.w/200,b=h*p.h/200,r=p.angle*Math.PI/180
   const bleed=Math.min(a,b)*.16*p.rough/100
-  const img=p.img||photo,k=Math.max(2*(a+bleed)/img.width,2*(b+bleed)/img.height)*p.zoom/100
+  const img=p.img||photo,theta=p.rotation*Math.PI/180,c=Math.abs(Math.cos(theta)),t=Math.abs(Math.sin(theta))
+  const A=(a+bleed)*c+(b+bleed)*t,B=(a+bleed)*t+(b+bleed)*c
+  const k=Math.max(2*A/img.width,2*B/img.height)*p.zoom/100
   const iw=k*img.width,ih=k*img.height
-  return {a,b,r,iw,ih,bleed,mx:Math.max(0,iw/2-a-bleed),my:Math.max(0,ih/2-b-bleed)}
+  return {a,b,r,iw,ih,bleed,mx:Math.max(0,iw/2-A),my:Math.max(0,ih/2-B)}
 }
 function paperOutline(p,a,b){
   const path=new Path2D(),pts=[]
@@ -125,7 +128,15 @@ function paperOutline(p,a,b){
       add(x+dx*u-dy/len*z,y+dy*u+dx/len*z)
     }
   }
-  if(p.type===7){
+  if(p.type===10){
+    for(const [x,y,X,Y] of [[-a,-b,a,-b],[a,-b,a,b],[a,b,-a,b],[-a,b,-a,-b]]){
+      const len=Math.hypot(X-x,Y-y),count=Math.max(2,Math.round(len/S*9))
+      for(let i=0;i<count*16;i++){
+        const u=i/(count*16),z=Math.max(0,Math.sin(i*Math.PI/8))*S*.055
+        add(x+(X-x)*u-(Y-y)*z/len,y+(Y-y)*u+(X-x)*z/len)
+      }
+    }
+  }else if(p.type===7){
     for(let i=0;i<700;i++){
       const t=i*Math.PI/350,q=.86+p.rough/100*(.085*Math.sin(t*5+p.seed*7)+.06*Math.sin(t*9)+.028*Math.sin(t*19)+.055*rand())
       add(a*q*Math.cos(t),b*q*Math.sin(t))
@@ -145,11 +156,24 @@ const paperPreview=new WeakMap()
 function paperImage(p,a,b,preview){
   const {iw,ih,mx,my,bleed}=paperBounds(p,a*200/p.w,b*200/p.h)
   a+=bleed;b+=bleed
-  const img=p.img||photo,key=[a,b,p.panX,p.panY,p.zoom,p.fx].join()
+  const img=p.img||photo,key=[a,b,p.panX,p.panY,p.zoom,p.fx,p.rotation,p.flipX,p.flipY,p.texture,p.ink,p.seed].join()
   const cached=paperPreview.get(p)
   if(preview&&cached?.img===img&&cached.key===key)return cached.c
   const c=makeLayer(Math.ceil(a*2),Math.ceil(b*2)),g=c.getContext('2d')
-  g.drawImage(img,a-iw/2+mx*p.panX,b-ih/2+my*p.panY,iw,ih)
+  if(p.type===11||p.type===12){
+    g.fillStyle=p.ink;g.fillRect(0,0,c.width,c.height)
+    g.strokeStyle='#6578a65c';g.lineWidth=b*.008
+    if(p.type===12)for(let j=1;j<12;j++){g.beginPath();g.moveTo(0,j*b/6);g.lineTo(2*a,j*b/6);g.stroke()}
+  }else{
+    g.save()
+    if(p.type===13){
+      g.fillStyle=p.ink;g.fillRect(0,0,c.width,c.height)
+      g.beginPath();g.rect(a*.09,b*.09,a*1.82,b*1.53);g.clip()
+    }
+    g.translate(a,b);g.rotate(p.rotation*Math.PI/180)
+    g.translate(mx*p.panX,my*p.panY);g.scale(p.flipX?-1:1,p.flipY?-1:1)
+    g.drawImage(img,-iw/2,-ih/2,iw,ih);g.restore()
+  }
   if(p.fx==='press')renderPrint(g,'press',printDefaults,Math.min(a,b)*2)
   else if(p.fx==='dots'){
     const frame=g.getImageData(0,0,c.width,c.height),d=frame.data
@@ -161,6 +185,7 @@ function paperImage(p,a,b,preview){
     }
     g.putImageData(frame,0,0)
   }else if(p.fx!=='source')mapColors(g,p.fx)
+  if(p.texture)applyGraphics(c,[{kind:'fiber',amount:p.texture,alpha:100}])
   if(preview)paperPreview.set(p,{img,key,c})
   return c
 }
@@ -200,7 +225,8 @@ function tornBacking(p,pts,thick,side){
   outer.closePath()
   return {outer,rim}
 }
-function drawPaper(canvas,subset=pieces){
+function drawPaper(canvas,subset=pieces){if(!original)compositePaper(canvas,subset)}
+function paperContent(canvas,subset,preview){
   if(original)return
   const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height,s=Math.min(w,h)
   for(const p of subset){
@@ -227,7 +253,7 @@ function drawPaper(canvas,subset=pieces){
       g.globalAlpha=1
     }
     g.clip(path)
-    const source=paperImage(p,a,b,canvas===view)
+    const source=paperImage(p,a,b,preview)
     g.drawImage(source,-a-bleed,-b-bleed,2*(a+bleed),2*(b+bleed))
     if(p.type===7){
       g.shadowColor='rgba(0,0,0,'+p.shadow/100+')';g.shadowBlur=s*.024
@@ -247,7 +273,8 @@ function paperGuides(){
   }else if(piece&&!freeDrawing){
     const {a,b,r}=paperBounds(piece,w,h)
     g.translate(piece.x*w,piece.y*h);g.rotate(r)
-    if(panPaper)g.stroke(paperOutline(piece,a,b).path)
+    if(maskTool)maskGuides(g,a,b,k)
+    else if(panPaper)g.stroke(paperOutline(piece,a,b).path)
     else{
       g.strokeRect(-a,-b,2*a,2*b);g.setLineDash([]);g.fillStyle='white';g.strokeStyle='#141414'
       for(const i of [-1,0,1])for(const j of [-1,0,1])if(i||j){
@@ -258,6 +285,7 @@ function paperGuides(){
   g.restore()
 }
 function movePaper(x,y,start){
+  if(piece&&maskTool&&!freeDrawing)return maskPoint(x,y,start)
   const w=view.width,h=view.height,k=w/view.clientWidth
   if(start){
     paperDrag=null
@@ -273,7 +301,7 @@ function movePaper(x,y,start){
       }
       if(!i&&!j&&!view.getContext('2d').isPointInPath(paperOutline(p,a,b).path,u,v))continue
       if(piece!==p)paperSelect(p)
-      paperDrag={x,y,c,t,a,b,mx,my,i,j,initial:{...p}}
+      paperDrag={x,y,c,t,a,b,mx,my,i,j,group:groupItems().map(l=>[l,l.x,l.y]),initial:{...p}}
       return
     }
     return
@@ -290,18 +318,20 @@ function movePaper(x,y,start){
   const dx=x-d.x,dy=y-d.y,u=c*dx*w+t*dy*h,v=c*dy*h-t*dx*w
   if(panPaper){
     const clamp=n=>Math.max(-1,Math.min(1,n))
-    if(d.mx>0)piece.panX=clamp(p.panX+u/d.mx)
-    if(d.my>0)piece.panY=clamp(p.panY+v/d.my)
+    const theta=p.rotation*Math.PI/180
+    if(d.mx>0)piece.panX=clamp(p.panX+(u*Math.cos(theta)+v*Math.sin(theta))/d.mx)
+    if(d.my>0)piece.panY=clamp(p.panY+(v*Math.cos(theta)-u*Math.sin(theta))/d.my)
   }else if(i||j){
     const A=Math.max(.015*w,Math.min(w,a+i*u/2)),B=Math.max(.015*h,Math.min(h,b+j*v/2))
     piece.w=200*A/w;piece.h=200*B/h
     piece.x=unit(p.x+(i*(A-a)*c-j*(B-b)*t)/w)
     piece.y=unit(p.y+(i*(A-a)*t+j*(B-b)*c)/h)
     for(const key of ['w','h'])setRange(paperControls[key],Math.round(piece[key]))
-  }else{piece.x=unit(p.x+dx);piece.y=unit(p.y+dy)}
+  }else{for(const [l,x,y] of d.group){l.x=unit(x+dx);l.y=unit(y+dy)}}
   paint()
 }
 function finishPaper(){
+  maskStroke=null
   const pts=paperDrag?.points
   paperDrag=null
   if(!pts)return
