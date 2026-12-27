@@ -223,6 +223,7 @@ async function loadPhoto(file){
     })
     original=false;render()
     Array.from($('list').children).forEach((b,j)=>b.setAttribute('aria-pressed',j===active))
+    return img
   }catch(e){console.error(e);alert('사진을 열 수 없습니다. 다른 사진을 선택하세요.')}
 }
 $('openFile').onclick=()=>$('file').click()
@@ -256,15 +257,17 @@ function move(e,start=false){
   else if(editing==="paper")movePaper(u,v,start)
   else moveSticker(u,v,start,e.shiftKey)
 }
+function resultCanvas(paperOnly=false){
+ const c=document.createElement('canvas')
+ if(paperOnly){c.width=photo.naturalWidth;c.height=photo.naturalHeight;drawPaper(c,[piece])}
+ else{filter(c,Infinity,effects[active],inputs.map(el=>+el.value));drawRegions(c);drawPaper(c);overlay(c)}
+ return c
+}
 $('save').onclick=()=>{
   if(!photo)return
   if(original){original=false;render()}
   try{
-    const c=document.createElement('canvas')
-    filter(c,Infinity,effects[active],inputs.map(el=>+el.value))
-    drawRegions(c)
-    drawPaper(c)
-    overlay(c)
+    const c=resultCanvas()
     const a=document.createElement('a')
     a.download=pieces.length?"Collage.png":(boxes.length||$('backgroundMode').value!=='effect'?'Color-Regions':effects[active].name)+'.png'
     c.toBlob(blob=>{
@@ -281,6 +284,64 @@ initHeat()
 initStickers()
 initLayout()
 select(0)
-loadPhoto()
 
-
+const formaToken=location.hash.match(/^#forma=([a-f0-9-]{36})$/)?.[1]
+let linkedPhoto=null,delivery=null
+function finishForma(message){
+ clearTimeout(delivery?.timeout);delivery=null
+ $('formaNotice').textContent=message
+ for(const b of $('formaDialog').querySelectorAll('[data-send]'))b.disabled=false
+}
+window.addEventListener('message',async e=>{
+ if(e.origin!==location.origin||!e.data)return
+ const {token,type,blob,name,message}=e.data
+ if(formaToken&&token===formaToken&&e.source===opener&&type==='source'&&blob instanceof Blob){
+  const loaded=await loadPhoto(new File([blob],name||'Forma',{type:blob.type}))
+  if(loaded)linkedPhoto=loaded
+  return
+ }
+ if(!delivery||token!==delivery.token||e.source!==delivery.target){
+  if(formaToken&&token===formaToken&&e.source===opener&&type==='error')alert('Forma 원본을 불러오지 못했어요.')
+  return
+ }
+ if(type==='ready'){delivery.ready=true;sendWhenReady()}
+ if(type==='done'){const tab=delivery.target;finishForma('Forma에 전달했어요. 연결된 탭을 확인하세요.');tab.focus()}
+ if(type==='error')finishForma(message||'전송 실패 · 다시 시도하세요.')
+})
+function sendWhenReady(){
+ if(!delivery?.ready||!delivery.blob||delivery.sent)return
+ delivery.sent=true
+ const {target,token,blob,mode}=delivery
+ target.postMessage({type:'result',token,blob,mode},location.origin)
+}
+function linkedForma(){return formaToken&&opener&&!opener.closed&&photo&&photo===linkedPhoto}
+$('toForma').onclick=()=>{
+ if(!photo)return alert('사진을 먼저 열어 주세요.')
+ if(location.protocol==='file:')return alert('GitHub Pages에서 이용해 주세요.')
+ const linked=!!linkedForma()
+ for(const b of $('formaDialog').querySelectorAll('[data-send]'))b.hidden=b.dataset.send==='paper'?!piece:!linked&&b.dataset.send!=='new'
+ $('formaNotice').textContent=delivery?'전송 중…':linked?'원본 크기로 전달해요. Forma의 자르기와 스타일은 유지됩니다.':'새 Forma 프로젝트로 열어요.'
+ $('formaDialog').showModal()
+}
+for(const b of $('formaDialog').querySelectorAll('[data-send]'))b.onclick=()=>{
+ if(delivery)return
+ const mode=b.dataset.send,standalone=mode==='new'||!linkedForma()
+ if(standalone&&mode==='replace')return finishForma('원래 탭을 다시 확인하세요.')
+ const token=standalone?crypto.randomUUID():formaToken
+ const target=standalone?window.open('/forma/#effect='+token,'_blank'):opener
+ if(!target)return finishForma('팝업을 허용하고 다시 시도하세요.')
+ const task=delivery={target,token,mode,ready:!standalone,timeout:setTimeout(()=>finishForma('응답이 없어요. 탭을 확인하거나 새 도안으로 보내세요.'),45000)}
+ for(const el of $('formaDialog').querySelectorAll('[data-send]'))el.disabled=true
+ $('formaNotice').textContent='전송 중…'
+ try{
+  if(original){original=false;render()}
+  const canvas=resultCanvas(mode==='paper')
+  canvas.toBlob(blob=>{
+   if(delivery!==task)return
+   if(!blob)return finishForma('이미지 크기를 줄여 주세요.')
+   task.blob=blob;sendWhenReady()
+  })
+ }catch{finishForma('이미지를 만들 수 없어요. 크기를 확인하세요.')}
+}
+if(formaToken&&opener)opener.postMessage({type:'ready',token:formaToken},location.origin)
+else loadPhoto()

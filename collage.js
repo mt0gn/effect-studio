@@ -200,10 +200,10 @@ function tornBacking(p,pts,thick,side){
   outer.closePath()
   return {outer,rim}
 }
-function drawPaper(canvas){
+function drawPaper(canvas,subset=pieces){
   if(original)return
   const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height,s=Math.min(w,h)
-  for(const p of pieces){
+  for(const p of subset){
     const {a,b,r,bleed}=paperBounds(p,w,h),{path,pts,rand}=paperOutline(p,a,b)
     const thick=s*p.edge/1000,dist=s*p.distance/1000
     g.save();g.translate(p.x*w,p.y*h);g.rotate(r)
