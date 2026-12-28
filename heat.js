@@ -166,12 +166,12 @@ function brushMap(w,h){
   }
   return cache.done.length===strokes.length?cache.c:preview
 }
-function heatMap(W,H,thumb){
+function heatMap(W,H,thumb,individual){
   const scale=Math.min(1,900/Math.max(W,H))
   const w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale)),s=Math.min(w,h)
   const c=makeLayer(w,h),g=c.getContext('2d')
-  const diffusion=(thumb?24:+spread.value)/100
-  for(const p of thumb?[defaultPoint()]:points){
+  const diffusion=(individual?individual.spread:thumb?24:+spread.value)/100
+  for(const p of individual?[{...individual,x:individual.x/100,y:individual.y/100}]:thumb?[defaultPoint()]:points){
     const x=p.x*w,y=p.y*h,r=p.radius*s/100*(1+diffusion*.65)
     const ramp=g.createRadialGradient(x,y,0,x,y,r)
     ramp.addColorStop(0,'red');ramp.addColorStop(.24,'rgba(255,0,0,.91)')
@@ -179,9 +179,9 @@ function heatMap(W,H,thumb){
     g.globalAlpha=p.power/100;g.fillStyle=ramp;g.fillRect(x-r,y-r,r*2,r*2)
   }
   g.globalAlpha=1
-  if(!thumb&&strokes.length)g.drawImage(brushMap(w,h),0,0)
+  if(!individual&&!thumb&&strokes.length)g.drawImage(brushMap(w,h),0,0)
   const result=makeLayer(W,H),out=result.getContext('2d',{willReadFrequently:true})
-  const blur=(thumb?10:+softness.value)*s*.00048
+  const blur=(individual?individual.softness:thumb?10:+softness.value)*s*.00048
   if(diffusion){
     out.filter='blur('+s*diffusion*.08/scale+'px)'
     out.globalAlpha=diffusion*.75

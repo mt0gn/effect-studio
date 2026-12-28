@@ -58,20 +58,20 @@ for(const [parent,id] of [['swatches','tint'],['inks','ink']]){
     $(parent).append(b)
   }
 }
-function colorHeat(ctx,w,h,f,values,thumb){
-  const threshold=thumb?f.settings[0]:+thresholdEl.value, pixel=thumb?f.settings[3]:+pixels.value
+function colorHeat(ctx,w,h,f,values,thumb,source,individual){
+  const threshold=individual?individual.threshold:thumb?f.settings[0]:+thresholdEl.value, pixel=individual?individual.pixels:thumb?f.settings[3]:+pixels.value
   const scale=Math.min(1,(pixel?1000/pixel:1600)/Math.min(w,h),(heatDragging&&ctx.canvas===base?760:2400)/Math.max(w,h))
   const layer=document.createElement('canvas')
   const W=layer.width=Math.max(1,Math.round(w*scale)),H=layer.height=Math.max(1,Math.round(h*scale))
   const s=Math.min(W,H),g=layer.getContext('2d',{willReadFrequently:true})
   g.imageSmoothingQuality='high'
-  g.drawImage(photo,0,0,W,H)
+  g.drawImage(source,0,0,W,H)
   g.filter='blur('+Math.max(.65,s*.004)+'px)'
   g.drawImage(layer,0,0)
   g.filter='none'
   const frame=g.getImageData(0,0,W,H),d=frame.data
-  const local=thumb||$('scope').value==='local'
-  const mask=heatMap(W,H,thumb)
+  const local=individual?individual.local:thumb||$('scope').value==='local'
+  const mask=heatMap(W,H,thumb,individual)
   const gain=2**((values[0]-25)/28),slope=.8+values[1]*.026
   let noise=1234
   for(let i=0;i<d.length;i+=4){
@@ -125,20 +125,26 @@ function filter(canvas,limit,f,values,raw=false,source=photo,individual=false){
   const h=canvas.height=Math.max(1,Math.round(source.height*scale))
   const ctx=canvas.getContext('2d')
   ctx.drawImage(source,0,0,w,h)
+  if(individual&&(f.raw||f.print||f.grain)&&(values[0]!==25||values[1])){
+    const frame=ctx.getImageData(0,0,w,h),d=frame.data
+    const gain=2**((values[0]-25)/27),slope=1+values[1]*.023
+    for(let i=0;i<d.length;i+=4)for(let j=i;j<i+3;j++)d[j]=(d[j]*gain-128)*slope+128
+    ctx.putImageData(frame,0,0)
+  }
   if(raw||f.raw||(!individual&&limit===Infinity&&$('backgroundMode').value!=='effect'))return
-  if(f.print)return renderPrint(ctx,f.print,limit===240?printDefaults:printSettings(),Math.min(w,h))
-  if(f.grain)return grainBlur(ctx,limit===240?grainDefaults:currentGrain(),Math.min(w,h))
+  if(f.print)return renderPrint(ctx,f.print,individual?individual.print:limit===240?printDefaults:printSettings(),Math.min(w,h))
+  if(f.grain)return grainBlur(ctx,individual?individual.grain:limit===240?grainDefaults:currentGrain(),Math.min(w,h))
   const [ev,contrast,bloom,grain]=values
-  if(f.lut) colorHeat(ctx,w,h,f,values,canvas!==base&&limit!==Infinity)
+  if(f.lut) colorHeat(ctx,w,h,f,values,canvas!==base&&limit!==Infinity,source,individual)
   else {
   const frame=ctx.getImageData(0,0,w,h), d=frame.data
   const gain=2**((ev-25)/27), slope=1+contrast*.023
   const thumb=limit===240
-  const tint=individual?(f.customTint||f.tint):thumb?f.tint:$('tint').value
+  const tint=individual?individual.tint:thumb?f.tint:$('tint').value
   const rgb=f.night?[1,3,5].map(i=>parseInt(tint.slice(i,i+2),16)):null
-  const edge=(thumb?46:+vignette.value)/100
-  const pitch=Math.max(2,Math.min(w,h)*(thumb?19:+dotSize.value)/1000)
-  const theta=(thumb?45:+dotAngle.value)*Math.PI/180
+  const edge=(individual?individual.vignette:thumb?46:+vignette.value)/100
+  const pitch=Math.max(2,Math.min(w,h)*(individual?individual.dotSize:thumb?19:+dotSize.value)/1000)
+  const theta=(individual?individual.dotAngle:thumb?45:+dotAngle.value)*Math.PI/180
   const cs=Math.cos(theta)*2*Math.PI/pitch,sn=Math.sin(theta)*2*Math.PI/pitch
   for(let i=0;i<d.length;i+=4){
     let l=(d[i]*.24+d[i+1]*.67+d[i+2]*.09)/255

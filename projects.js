@@ -92,6 +92,7 @@ async function openProject(data){
   if(s.board){
     const {w,h,items}=s.board
     if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>64000000||!items.length)throw Error('캔버스 오류')
+    migratePictures(s)
     for(const p of items)p.img=ids.get(p.img)
   }
   const state={...s,photo:ids.get(s.photo),pieces:s.pieces.map(p=>({...p,img:ids.get(p.img)||null}))}
