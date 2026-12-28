@@ -47,7 +47,7 @@ function initLayout(){
     refresh()
   })
   window.addEventListener('keydown',e=>{
-    if(editing==='paper'||!editing||original||!primary()||primary().pathList||e.target.matches('input,textarea,select,[contenteditable]')||e.altKey||e.ctrlKey||e.metaKey)return
+    if((editing==='paper'||editing==='photo')||!editing||original||!primary()||primary().pathList||e.target.matches('input,textarea,select,[contenteditable]')||e.altKey||e.ctrlKey||e.metaKey)return
     const dir={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key]
     if(!dir)return
     e.preventDefault()
@@ -235,7 +235,7 @@ function endLayoutDrag(){
   if(guideLines.length){guideLines=[];paint()}
 }
 function drawLayout(){
-  if(editing==='paper')return
+  if((editing==='paper'||editing==='photo'))return
   layoutUI()
   if(original||!editing||!primary()||primary().pathList)return
   const w=view.width,h=view.height,c=view.getContext('2d'),scale=w/view.clientWidth

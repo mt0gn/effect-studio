@@ -164,6 +164,24 @@ nav button{padding:10px 3px;white-space:nowrap}
 .toolbox label{margin:12px 0}
 #noticeES{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);padding:10px 16px;background:#163d32;color:white;z-index:12;border-radius:8px;pointer-events:none}
 @media(max-width:900px){#info{display:none}.bar button{padding:7px}footer span:last-child{display:none}header{gap:4px}header button{padding:7px}header button svg{display:none}}
+
+#extras:empty{display:none}
+#paperShapes button{height:76px;padding:6px 2px;gap:5px;font-size:12px;justify-content:center;align-items:center;min-width:0}
+#photos .pair,#photos .trio{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:center;margin:9px 0}
+#photos .trio{grid-template-columns:repeat(3,minmax(0,1fr))}
+#photos input[type=number],#photos select{width:100%;min-width:0;height:36px;background:#252628;border:1px solid #414348;border-radius:7px;color:white;padding:5px}
+#photos label{display:block;font-size:12px;color:#bcc1c5}
+#photos p{color:#adb2b6;font-size:12px;line-height:1.6}
+aside nav button,#photos button,#collage .row button{min-height:38px;padding:6px 3px;font-size:12px;min-width:0}
+#photos button{width:100%}
+aside nav{gap:4px}
+
+aside .row>button,.bar button,.studio button,.toolbox button{min-height:36px}
+aside .row>button{flex:1 1 0;min-width:0}
+#photos h2{margin:22px 0 12px}
+#photos input[type=number]{margin-top:5px}
+#photos #picEffect{margin-top:6px}
+#photos label:has(input[type=checkbox]){display:flex;align-items:center;gap:5px}
 </style>
 <header><img src="studio-180.png" alt="" width="42" height="42"><strong>Effect Studio</strong>
 <input hidden type=file id=file accept="image/jpeg,image/png,image/webp,image/avif">
@@ -277,4 +295,4 @@ nav button{padding:10px 3px;white-space:nowrap}
 <label class=row id=lineStyle>테두리<select id=dash><option value="">실선</option><option value="dot">점선</option></select></label>
 <label class=row>색상<input type=color value="#21ff9c" id=ink></label>
 <div id=inks></div></div>
-</div></aside></main><script src="sample.js"></script><script src="effects.js?v=11"></script><script src="ornaments.js?v=12"></script><script src="stickers.js?v=16"></script><script src="heat.js?v=6"></script><script src="grain.js?v=9"></script><script src="print.js?v=11"></script><script src="regions.js?v=16"></script><script src="layout.js?v=16"></script><script src="collage.js?v=16"></script><script src="studio.js?v=16"></script><script src="graphics.js?v=16"></script><script src="masks.js?v=16"></script><script src="projects.js?v=16"></script><script src="app.js?v=16"></script></html>
+</div></aside></main><script src="sample.js"></script><script src="effects.js?v=11"></script><script src="ornaments.js?v=12"></script><script src="stickers.js?v=17"></script><script src="heat.js?v=6"></script><script src="grain.js?v=9"></script><script src="print.js?v=11"></script><script src="regions.js?v=17"></script><script src="layout.js?v=17"></script><script src="collage.js?v=17"></script><script src="studio.js?v=17"></script><script src="graphics.js?v=17"></script><script src="masks.js?v=17"></script><script src="photos.js?v=17"></script><script src="projects.js?v=17"></script><script src="app.js?v=17"></script></html>

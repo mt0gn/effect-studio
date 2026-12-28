@@ -20,7 +20,7 @@ function paperUI(){
   $('paperUndo').disabled=!paperHistory.length
   $('paperPanel').hidden=!piece
   $('paperHint').textContent=freeDrawing?'사진 위에 원하는 조각의 윤곽을 그리세요. 손을 떼면 자동으로 닫힙니다.':!piece?'모양을 눌러 현재 사진으로 시작하세요. 다른 사진도 넣을 수 있어요.':panPaper?'조각 안을 끌어 사진 위치를 바꾸세요. 더 넓게 이동하려면 확대하세요.':'안쪽을 끌면 이동하고 흰 점을 끌면 크기가 바뀝니다. 사진 이동으로 안쪽 구도를 바꾸세요.'
-  $('paperShapes').lastChild.setAttribute('aria-pressed',freeDrawing)
+  $('paperShapes').children[8].setAttribute('aria-pressed',freeDrawing)
   if(!piece)return
   maskUI()
   $('paperList').replaceChildren(...pieces.map((p,i)=>new Option((i+1)+' · '+paperTypes[p.type][0]+(p.img?' / 외부 사진':''),p.id)))

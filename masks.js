@@ -4,12 +4,13 @@ const morePaper=[
  ['우표',null],['마스킹 테이프',null],['메모지',null],['폴라로이드',null]
 ]
 function initMasks(){
-  $('paperShapes').insertAdjacentHTML('afterend',`<div class="toolbox row" id=extras></div>`)
   for(const [i,[name,poly]] of morePaper.entries()){
     paperTypes.push([name])
     const b=document.createElement('button');b.textContent=name
     b.onclick=()=>paperAdd(i+9,{poly,w:i===2?48:39,h:i===2?8:37,angle:i===2?-9:5,rough:[65,0,40,12,0][i],edge:i===2?0:4,opacity:i===2?72:100,texture:50})
-    $('extras').append(b)
+    const paths=['M5 3H35L29 10L30 15L15 21L5 27Z','M7 3H33V27H7Z M11 7H29V23H11Z','M3 13L36 6L37 17L5 24Z','M6 3H34V27H6Z M10 10H30M10 15H30M10 20H24','M8 2H32V28H8Z M11 5H29V21H11Z']
+    b.innerHTML='<svg viewBox="0 0 40 30"><path d="'+paths[i]+'"/></svg>'+name
+    $('paperShapes').append(b)
   }
   $('paperExtensions').innerHTML=`
   <details class=toolbox open><summary>마스크</summary>

@@ -31,7 +31,7 @@ const shapes=[
 let editing=false
 function tab(on){
   $('colorCursor').hidden=true
-  editing=on
+  editing=on;$("photos").hidden=on!=="photo";$("photoTab").setAttribute("aria-pressed",on==="photo");if(on==="photo")photoUI()
   paperDrag=null;freeDrawing=false
   $('collage').hidden=on!=='paper'
   $('paperTab').setAttribute('aria-pressed',on==='paper')
@@ -119,13 +119,13 @@ function select(i,reset=false){
   Array.from($('list').children).forEach((b,j)=>b.setAttribute('aria-pressed',j===i))
   render()
 }
-function filter(canvas,limit,f,values,raw=false){
-  const scale=Math.min(1,limit/Math.max(photo.width,photo.height))
-  const w=canvas.width=Math.max(1,Math.round(photo.width*scale))
-  const h=canvas.height=Math.max(1,Math.round(photo.height*scale))
+function filter(canvas,limit,f,values,raw=false,source=photo,individual=false){
+  const scale=Math.min(1,limit/Math.max(source.width,source.height))
+  const w=canvas.width=Math.max(1,Math.round(source.width*scale))
+  const h=canvas.height=Math.max(1,Math.round(source.height*scale))
   const ctx=canvas.getContext('2d')
-  ctx.drawImage(photo,0,0,w,h)
-  if(raw||f.raw||(limit===Infinity&&$('backgroundMode').value!=='effect'))return
+  ctx.drawImage(source,0,0,w,h)
+  if(raw||f.raw||(!individual&&limit===Infinity&&$('backgroundMode').value!=='effect'))return
   if(f.print)return renderPrint(ctx,f.print,limit===240?printDefaults:printSettings(),Math.min(w,h))
   if(f.grain)return grainBlur(ctx,limit===240?grainDefaults:currentGrain(),Math.min(w,h))
   const [ev,contrast,bloom,grain]=values
@@ -134,7 +134,7 @@ function filter(canvas,limit,f,values,raw=false){
   const frame=ctx.getImageData(0,0,w,h), d=frame.data
   const gain=2**((ev-25)/27), slope=1+contrast*.023
   const thumb=limit===240
-  const tint=thumb?f.tint:$('tint').value
+  const tint=individual?(f.customTint||f.tint):thumb?f.tint:$('tint').value
   const rgb=f.night?[1,3,5].map(i=>parseInt(tint.slice(i,i+2),16)):null
   const edge=(thumb?46:+vignette.value)/100
   const pitch=Math.max(2,Math.min(w,h)*(thumb?19:+dotSize.value)/1000)
@@ -180,12 +180,12 @@ function paint(){
   view.classList.toggle('transparent',$('hideBG').checked||original===false&&photo?.hasAlpha)
   if(original||!$('hideBG').checked)view.getContext('2d').drawImage(base,0,0)
   drawRegions(view,boxes,$('hideBG').checked)
-  drawPaper(view)
+  fillBoard(view);drawPhotos(view);drawPaper(view)
   overlay(view)
   paperGuides()
   regionGuides()
   guides()
-  drawLayout()
+  drawLayout();picGuide()
 }
 function render(){
   if(!photo)return
@@ -213,7 +213,7 @@ async function loadPhoto(file){
       b.w=d/img.width;b.h=d/img.height
       b.x=Math.min(1-b.w,b.x);b.y=Math.min(1-b.h,b.y)
     }
-    img.hasAlpha=file?.type==='image/png';photo=img;setupHeat(effects[active],false)
+    img.hasAlpha=file?.type==='image/png';board=null;photoIndex=0;photo=img;photoUI();setupHeat(effects[active],false)
     $('status').textContent=file?file.name.slice(0,20):'샘플 사진'
     projectPhotoUI()
     original=false;render()
@@ -237,7 +237,7 @@ view.onpointerdown=e=>{
   view.setPointerCapture(e.pointerId);move(e,true)
 }
 view.onlostpointercapture=()=>{
-  finishPaper()
+  photoDrag=null;finishPaper()
   endLayoutDrag()
   finishRegion()
   if(heatDragging){heatDragging=false;schedule()}
@@ -246,6 +246,7 @@ view.onpointermove=e=>{if(view.hasPointerCapture(e.pointerId))move(e)}
 function move(e,start=false){
   if(original)return
   const b=view.getBoundingClientRect(),clamp=v=>Math.max(0,Math.min(1,v))
+  if(editing==="photo")return movePic(e,start,b)
   const u=clamp((e.clientX-b.left)/b.width),v=clamp((e.clientY-b.top)/b.height)
   if(effects[active].lut && !editing){
     heatMove(u,v,start)
@@ -276,7 +277,7 @@ initHeat()
 initStickers()
 initLayout()
 initGraphics()
-initMasks()
+initMasks();initPhotos()
 initProjects()
 select(0)
 
@@ -292,7 +293,7 @@ window.addEventListener('message',async e=>{
  const {token,type,blob,name,message}=e.data
  if(formaToken&&token===formaToken&&e.source===opener&&type==='source'&&blob instanceof Blob){
   if(e.data.project){
-    try{await openProject(e.data.project);linkedPhoto=photo;queueSave();return}
+    try{await openProject(e.data.project);linkedPhoto=board?.items[0].img||photo;queueSave();return}
     catch{notifyES('편집 설정 복구 실패 · PNG로 열었습니다.')}
   }
   const loaded=await loadPhoto(new File([blob],name||'Forma',{type:blob.type}))
@@ -313,7 +314,7 @@ function sendWhenReady(){
  const {target,token,blob,mode}=delivery
  target.postMessage({type:'result',token,blob,mode:delivery.label?'paper':mode,label:delivery.label,project:delivery.project,batch:delivery.batch},location.origin)
 }
-function linkedForma(){return formaToken&&opener&&!opener.closed&&photo&&photo===linkedPhoto}
+function linkedForma(){return formaToken&&opener&&!opener.closed&&photo&&(board?.items[0].img||photo)===linkedPhoto}
 $('toForma').onclick=()=>{
  if(!photo)return alert('사진을 먼저 열어 주세요.')
  if(location.protocol==='file:')return alert('GitHub Pages에서 이용해 주세요.')

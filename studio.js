@@ -42,7 +42,7 @@ function composeAsset(kind,item,crop=false){
         if(kind==='graphic')applyGraphics(c,[item])
         else if(kind!=='effect')applyGraphics(c)
       }
-      if(kind==='full'){drawRegions(c,boxes,hidden);drawPaper(c);overlay(c)}
+      if(kind==='full'){drawRegions(c,boxes,hidden);fillBoard(c);drawPhotos(c);drawPaper(c);overlay(c)}
     }
     return crop?trimAsset(c):c
   }finally{original=was}
@@ -98,15 +98,18 @@ async function buildDelivery(task){
     const append=async(name,canvas,blend)=>{items.push({name,blob:await pngBlob(canvas),blend});canvas.width=0}
     if(!$('hideBG').checked){
       const bg=composeAsset('effect')
-      drawRegions(bg,[])
+      drawRegions(bg,[]);fillBoard(bg)
       await append(effects[active].name,bg)
       for(const [i,fx] of graphics.entries()){
         const c=composeAsset('effect')
-        applyGraphics(c,graphics.slice(0,i+1));drawRegions(c,[])
+        applyGraphics(c,graphics.slice(0,i+1));drawRegions(c,[]);fillBoard(c)
         await append(graphicNames[fx.kind],c)
       }
     }
     for(const [i,b] of boxes.entries())await append('부분 효과 '+(i+1),composeAsset('region',b))
+    for(const [i,p] of (board?.items.slice(1)||[]).entries()){
+      const c=makeLayer(board.w,board.h);drawPicture(c,p);await append('사진 '+(i+1),c)
+    }
     for(const p of pieces)await append(paperTypes[p.type][0]+' '+p.id,composeAsset('paper',p),p.blend)
     for(const l of layers)await append(l.name+' '+l.id,composeAsset('sticker',l))
     if(!items.length)throw Error('전송할 레이어가 없습니다.')

@@ -27,15 +27,15 @@ function effectState(){
     grain:currentGrain(),print:printSettings(),scope:$('scope').value,graphics}
 }
 function getProject(){
-  const state={version:1,...effectState(),photo:rememberImage(photo),name:$('status').textContent,
+  const state={version:1,...effectState(),board:boardState(),photo:rememberImage(board?.items[0].img||photo),name:$('status').textContent,
     pieces:pieces.map(p=>({...p,img:p.img?rememberImage(p.img):null})),layers,boxes,points,strokes,
     hidden:$('hideBG').checked,background:$('backgroundMode').value}
-  const ui={editing,layer:current?.id,paper:piece?.id,boxIndex,selected,mode,graphicIndex,panPaper}
+  const ui={photoIndex,editing,layer:current?.id,paper:piece?.id,boxIndex,selected,mode,graphicIndex,panPaper}
   return {data:JSON.stringify(state),ui}
 }
 function packProject(snap=getProject()){
   const state=JSON.parse(snap.data),images={}
-  for(const id of [state.photo,...state.pieces.map(p=>p.img)])if(id)images[id]=assets.get(id).src
+  for(const id of [state.photo,...(state.board?.items||[]).map(p=>p.img),...state.pieces.map(p=>p.img)])if(id)images[id]=assets.get(id).src
   return {format:'effect-studio',state,images,ui:snap.ui}
 }
 function restoreEffect(s){
@@ -55,7 +55,7 @@ function restoreState(snap){
   try{
     cancelAnimationFrame(pending);original=false
     const next=assets.get(s.photo),changed=photo!==next
-    photo=next;$('status').textContent=s.name
+    photo=next;restoreBoard(s.board,ui.photoIndex);$('status').textContent=s.name
     if(changed)projectPhotoUI()
     pieces.splice(0,pieces.length,...s.pieces.map(p=>({...p,img:p.img?assets.get(p.img):null})))
     layers.splice(0,layers.length,...s.layers)
@@ -77,10 +77,10 @@ function restoreState(snap){
 }
 async function openProject(data){
   if(data?.format!=='effect-studio'||data.state?.version!==1)throw Error('지원하지 않는 프로젝트 파일입니다.')
-  const s=data.state
+  const s={...data.state,board:structuredClone(data.state.board)}
   for(const key of ['layers','pieces','boxes','strokes','points','graphics','settings','values'])if(!Array.isArray(s[key]))throw Error('편집 데이터가 손상됐습니다.')
   const ids=new Map(),loaded=[]
-  for(const id of new Set([s.photo,...s.pieces.map(p=>p.img).filter(Boolean)])){
+  for(const id of new Set([s.photo,...(s.board?.items||[]).map(p=>p.img),...s.pieces.map(p=>p.img).filter(Boolean)])){
     const url=data.images[id]
     if(typeof url!=='string'||!/^data:image\/(png|jpeg|avif|webp);base64,/i.test(url))throw Error('이미지를 확인하세요.')
     const img=new Image();img.src=url;await img.decode()
@@ -89,6 +89,11 @@ async function openProject(data){
   }
   for(const [id,img] of loaded)ids.set(id,rememberImage(img))
   const prev=head
+  if(s.board){
+    const {w,h,items}=s.board
+    if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>64000000||!items.length)throw Error('캔버스 오류')
+    for(const p of items)p.img=ids.get(p.img)
+  }
   const state={...s,photo:ids.get(s.photo),pieces:s.pieces.map(p=>({...p,img:ids.get(p.img)||null}))}
   try{restoreState({data:JSON.stringify(state),ui:data.ui})}
   catch(err){if(prev)restoreState(prev);throw err}
@@ -102,7 +107,7 @@ function historyButtons(){
     for(const snapshot of [head,...past,...future]){
       if(!snapshot)continue
       const state=JSON.parse(snapshot.data)
-      used.add(state.photo)
+      used.add(state.photo);for(const p of state.board?.items||[])used.add(p.img)
       for(const p of state.pieces)used.add(p.img)
     }
     for(const key of assets.keys())if(!used.has(key))assets.delete(key)
