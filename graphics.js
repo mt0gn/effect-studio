@@ -1,8 +1,19 @@
 const graphics=[],graphicNames={riso:'리소그래프',plate:'인쇄판 어긋남',split:'RGB 분리',poster:'포스터라이즈',binary:'흑백 실루엣',copy:'복사기',bleed:'잉크 번짐',fiber:'종이 섬유',dust:'먼지',scratch:'스크래치',duo:'듀오톤',gradient:'그라데이션 맵'}
 let graphicIndex=0
-function initGraphics(){
+function makeGraphicEditor(prefix,anchor,target){
+  const local=!!prefix
+  let index=0
+  const get=id=>document.getElementById(prefix+id)
+  function stack(){
+    return local?target()?.stack||[]:graphics
+  }
+  function commit(items){
+    if(local){if(prefix==='paper')paperSave();target().stack=items}
+    else graphics.splice(0,graphics.length,...items)
+    graphicUI();schedule()
+  }
   const panel=document.createElement('details')
-  panel.className='toolbox';panel.id='graphics'
+  panel.className='toolbox';panel.id=prefix+'graphics'
   panel.innerHTML=`<summary>그래픽 효과 중첩</summary>
   <p>현재 효과 위에 목록 순서대로 적용합니다. 원본에서 시작하려면 Original을 선택하세요.</p>
   <div class=row><select id=graphicType></select><button id=gAdd>＋ 추가</button></div>
@@ -10,39 +21,59 @@ function initGraphics(){
   <div class=row><button id=gUp>먼저</button><button id=gDown>나중에</button><button id=gRemove>삭제</button></div>
   <div class=row id=gColors><label>어둠 <input type=color id=low></label><label>중간 <input type=color id=mid></label><label>밝음 <input type=color id=high></label></div>
   <div id=gRanges></div></div></details>`
-  $('list').after(panel)
-  for(const [k,v] of Object.entries(graphicNames))$('graphicType').add(new Option(v,k))
-  $('gAdd').onclick=()=>{
-    graphics.push({kind:$('graphicType').value,amount:48,alpha:100,low:'#132175',mid:'#ff365a',high:'#ffe9a7'})
-    graphicIndex=graphics.length-1;$('backgroundMode').value='effect';graphicUI();schedule()
+  if(local){
+    for(const el of panel.querySelectorAll('[id]'))el.id=prefix+el.id
+    panel.querySelector('p').textContent='선택한 사진에만 위에서 아래 순서로 적용합니다.'
   }
-  $('gList').onchange=()=>{graphicIndex=+$('gList').value;graphicUI()}
-  for(const [id,step] of [['gUp',-1],['gDown',1],['gRemove',0]])$(id).onclick=()=>{
-    const [item]=graphics.splice(graphicIndex,1)
-    if(step){graphicIndex+=step;graphics.splice(graphicIndex,0,item)}
-    else graphicIndex=Math.max(0,graphicIndex-1)
-    graphicUI();schedule()
+  anchor.after(panel)
+  for(const [k,v] of Object.entries(graphicNames))get('graphicType').add(new Option(v,k))
+  get('gAdd').onclick=()=>{
+    const items=stack().slice()
+    items.push({kind:get('graphicType').value,amount:48,alpha:100,low:'#132175',mid:'#ff365a',high:'#ffe9a7'})
+    index=items.length-1;if(!local)get('backgroundMode').value='effect';commit(items)
   }
-  for(const id of ['low','mid','high'])$(id).oninput=()=>{graphics[graphicIndex][id]=$(id).value;schedule()}
+  get('gList').onchange=()=>{index=+get('gList').value;graphicUI()}
+  for(const [id,step] of [['gUp',-1],['gDown',1],['gRemove',0]])get(id).onclick=()=>{
+    const items=stack().slice()
+    const [item]=items.splice(index,1)
+    if(step){index+=step;items.splice(index,0,item)}
+    else index=Math.max(0,index-1)
+    commit(items)
+  }
+  for(const id of ['low','mid','high'])get(id).oninput=()=>{stack()[index][id]=get(id).value;schedule()}
+  function graphicUI(){
+    const items=stack()
+
+    index=Math.min(index,Math.max(0,items.length-1))
+    if(!local)graphicIndex=index
+    const item=items[index]
+    get('gOptions').hidden=!item
+    get('graphics').querySelector('summary').textContent='그래픽 효과 중첩 · '+items.length
+    get('gList').replaceChildren(...items.map((o,i)=>new Option((i+1)+' · '+graphicNames[o.kind],i)))
+    if(!item)return
+    get('gList').selectedIndex=index
+    get('gUp').disabled=!index;get('gDown').disabled=index===items.length-1
+    get('gColors').hidden=!['riso','duo','gradient'].includes(item.kind)
+    get('mid').parentNode.hidden=item.kind==='duo'
+    for(const k of ['low','mid','high'])get(k).value=item[k]
+    get('gRanges').replaceChildren()
+    const label={poster:'색 단계',binary:'흑백 기준',split:'분리 거리',plate:'어긋남',gradient:'중간색 위치'}[item.kind]||'강도'
+    for(const [k,name] of [['amount',label],['alpha','불투명도']]){
+      const el=slider(prefix+'gRanges',name);setRange(el,item[k])
+      el.oninput=()=>{item[k]=+el.value;setRange(el,el.value);schedule()}
+    }
+  }
   graphicUI()
+  return value=>{if(value!==undefined)index=value;graphicUI()}
 }
-function graphicUI(){
-  const item=graphics[graphicIndex]
-  $('gOptions').hidden=!item
-  $('graphics').querySelector('summary').textContent='그래픽 효과 중첩 · '+graphics.length
-  $('gList').replaceChildren(...graphics.map((o,i)=>new Option((i+1)+' · '+graphicNames[o.kind],i)))
-  if(!item)return
-  $('gList').selectedIndex=graphicIndex
-  $('gUp').disabled=!graphicIndex;$('gDown').disabled=graphicIndex===graphics.length-1
-  $('gColors').hidden=!['riso','duo','gradient'].includes(item.kind)
-  $('mid').parentNode.hidden=item.kind==='duo'
-  for(const k of ['low','mid','high'])$(k).value=item[k]
-  $('gRanges').replaceChildren()
-  const label={poster:'색 단계',binary:'흑백 기준',split:'분리 거리',plate:'어긋남',gradient:'중간색 위치'}[item.kind]||'강도'
-  for(const [k,name] of [['amount',label],['alpha','불투명도']]){
-    const el=slider('gRanges',name);setRange(el,item[k])
-    el.oninput=()=>{item[k]=+el.value;setRange(el,el.value);schedule()}
-  }
+let backgroundGraphics,photoGraphics,paperGraphics
+function graphicUI(){backgroundGraphics(graphicIndex)}
+function initGraphics(){
+  backgroundGraphics=makeGraphicEditor('',$('list'))
+}
+function initLayerGraphics(){
+  photoGraphics=makeGraphicEditor('pic',$('picDetails'),()=>board?.items[photoIndex])
+  paperGraphics=makeGraphicEditor('paper',$('paperDetails'),()=>piece)
 }
 function graphicRGB(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))}
 function applyGraphics(canvas,stack=graphics){

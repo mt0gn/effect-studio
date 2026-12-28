@@ -182,10 +182,13 @@ aside .row>button{flex:1 1 0;min-width:0}
 #photos input[type=number]{margin-top:5px}
 #photos #picEffect{margin-top:6px}
 #photos label:has(input[type=checkbox]){display:flex;align-items:center;gap:5px}
-#picDetails{margin:12px 0;border:1px solid var(--line);border-radius:10px;padding:12px}
-#picDetails summary{cursor:pointer;font-size:13px;font-weight:bold}
-#picSettings label{margin:15px 0}
-#picResetFx{color:var(--mint)}
+:is(#picDetails,#paperDetails){margin:12px 0;border:1px solid var(--line);border-radius:10px;padding:12px}
+:is(#picDetails,#paperDetails) summary{cursor:pointer;font-size:13px;font-weight:bold}
+:is(#picSettings,#paperSettings) label{margin:15px 0}
+#paperResetFx{width:100%}
+#collage .toolbox select{max-width:100%}
+:is(#picgraphics,#papergraphics) select{width:100%;flex:1 1 50%;min-width:0}
+#picResetFx,#paperResetFx{color:var(--mint)}
 </style>
 <header><img src="studio-180.png" alt="" width="42" height="42"><strong>Effect Studio</strong>
 <input hidden type=file id=file accept="image/jpeg,image/png,image/webp,image/avif">
@@ -230,6 +233,7 @@ aside .row>button{flex:1 1 0;min-width:0}
 <div class=row><button id=paperUpload>다른 사진 넣기</button><button id=paperOriginal>현재 사진 사용</button></div>
 <input type=file id=paperFile hidden accept="image/png,image/jpeg,image/webp,image/avif">
 <label class=row>조각 안의 효과<select id=paperFx><option value=source>원본</option><option value=gray>흑백</option><option value=negative>흑백 반전</option><option value=press>컬러 망점</option><option value=dots>흑백 망점</option></select></label>
+<details id=paperDetails><summary>조각 사진 세부 조정</summary><div id=paperSettings></div><button id=paperResetFx>이 효과만 초기화</button></details>
 <div id=paperTransform></div>
 <hr><div class=row><h2>찢어진 가장자리</h2><input id=paperInk type=color value="#fffaf1" aria-label="종이 단면 색"></div>
 <div id=paperExtensions></div><div id=paperEdges></div></div></div>
@@ -299,4 +303,4 @@ aside .row>button{flex:1 1 0;min-width:0}
 <label class=row id=lineStyle>테두리<select id=dash><option value="">실선</option><option value="dot">점선</option></select></label>
 <label class=row>색상<input type=color value="#21ff9c" id=ink></label>
 <div id=inks></div></div>
-</div></aside></main><script src="sample.js"></script><script src="effects.js?v=11"></script><script src="ornaments.js?v=12"></script><script src="stickers.js?v=17"></script><script src="heat.js?v=18"></script><script src="grain.js?v=9"></script><script src="print.js?v=11"></script><script src="regions.js?v=17"></script><script src="layout.js?v=17"></script><script src="collage.js?v=17"></script><script src="studio.js?v=17"></script><script src="graphics.js?v=17"></script><script src="masks.js?v=17"></script><script src="photos.js?v=18"></script><script src="projects.js?v=18"></script><script src="app.js?v=18"></script></html>
+</div></aside></main><script src="sample.js"></script><script src="effects.js?v=11"></script><script src="ornaments.js?v=12"></script><script src="stickers.js?v=17"></script><script src="heat.js?v=18"></script><script src="grain.js?v=9"></script><script src="print.js?v=11"></script><script src="regions.js?v=17"></script><script src="layout.js?v=17"></script><script src="collage.js?v=19"></script><script src="studio.js?v=17"></script><script src="graphics.js?v=19"></script><script src="masks.js?v=17"></script><script src="photos.js?v=19"></script><script src="projects.js?v=18"></script><script src="app.js?v=19"></script></html>

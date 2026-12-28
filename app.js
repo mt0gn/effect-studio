@@ -283,7 +283,7 @@ initHeat()
 initStickers()
 initLayout()
 initGraphics()
-initMasks();initPhotos()
+initMasks();initPhotos();initLayerGraphics()
 initProjects()
 select(0)
 

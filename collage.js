@@ -11,8 +11,11 @@ const paperTypes=[
 ]
 const pieces=[],paperHistory=[],paperControls={}
 let piece,panPaper=false,freeDrawing=false,paperDrag,paperSerial=0
+function copyPaper(p){
+ return {...p,adjustments:structuredClone(p.adjustments),stack:structuredClone(p.stack)}
+}
 function paperSave(){
-  paperHistory.push([pieces.map(p=>({...p})),piece?.id])
+  paperHistory.push([pieces.map(copyPaper),piece?.id])
   if(paperHistory.length>25)paperHistory.shift()
   $('paperUndo').disabled=false
 }
@@ -31,6 +34,7 @@ function paperUI(){
   $('paperPan').setAttribute('aria-pressed',panPaper)
   $('paperInk').value=piece.ink
   $('paperFx').value=piece.fx
+  pictureControls(piece,'paper');paperGraphics()
   for(const [key,el] of Object.entries(paperControls))setRange(el,piece[key])
 }
 function paperSelect(p,pan=false){
@@ -76,7 +80,7 @@ function initPaper(){
   }
   $('paperCopy').onclick=()=>{
     paperSave()
-    const p={...piece,id:++paperSerial,x:unit(piece.x+.04),y:unit(piece.y+.06)}
+    const p={...copyPaper(piece),id:++paperSerial,x:unit(piece.x+.04),y:unit(piece.y+.06)}
     pieces.push(p);paperSelect(p)
   }
   $('paperDelete').onclick=()=>{paperSave();pieces.splice(pieces.indexOf(piece),1);paperSelect(pieces.at(-1))}
@@ -86,7 +90,8 @@ function initPaper(){
   }
   $('paperSeed').onclick=()=>{paperSave();piece.seed=Math.random();refresh()}
   $('paperInk').oninput=()=>{paperSave();piece.ink=$('paperInk').value;refresh()}
-  $('paperFx').onchange=()=>{paperSave();piece.fx=$('paperFx').value;refresh()}
+  effects.forEach((f,i)=>{if(!f.raw&&f.print!=='press')$('paperFx').add(new Option(f.name,i))})
+  $('paperFx').onchange=()=>{paperSave();piece.fx=$('paperFx').value;pictureControls(piece,'paper');refresh()}
   $('paperOriginal').onclick=()=>{paperSave();piece.img=null;piece.panX=piece.panY=0;paperSelect(piece)}
   $('paperUpload').onclick=()=>$('paperFile').click()
   $('paperFile').onchange=async e=>{
@@ -156,7 +161,7 @@ const paperPreview=new WeakMap()
 function paperImage(p,a,b,preview){
   const {iw,ih,mx,my,bleed}=paperBounds(p,a*200/p.w,b*200/p.h)
   a+=bleed;b+=bleed
-  const img=p.img||photo,key=[a,b,p.panX,p.panY,p.zoom,p.fx,p.rotation,p.flipX,p.flipY,p.texture,p.ink,p.seed].join()
+  const img=p.img||photo,key=[a,b,p.panX,p.panY,p.zoom,p.fx,p.rotation,p.flipX,p.flipY,p.texture,p.ink,p.seed,JSON.stringify([p.adjustments?.[p.fx],p.stack])].join()
   const cached=paperPreview.get(p)
   if(preview&&cached?.img===img&&cached.key===key)return cached.c
   const c=makeLayer(Math.ceil(a*2),Math.ceil(b*2)),g=c.getContext('2d')
@@ -174,17 +179,24 @@ function paperImage(p,a,b,preview){
     g.translate(mx*p.panX,my*p.panY);g.scale(p.flipX?-1:1,p.flipY?-1:1)
     g.drawImage(img,-iw/2,-ih/2,iw,ih);g.restore()
   }
-  if(p.fx==='press')renderPrint(g,'press',printDefaults,Math.min(a,b)*2)
-  else if(p.fx==='dots'){
+  const cfg=pictureSettings(p),f=layerEffect(p)
+  if(f||cfg.values[0]!==25||cfg.values[1]!==0){
+    const tmp=document.createElement('canvas')
+    filter(tmp,Infinity,f||{raw:true},cfg.values,false,c,cfg)
+    g.clearRect(0,0,c.width,c.height);g.drawImage(tmp,0,0)
+  }
+  if(p.fx==='dots'){
     const frame=g.getImageData(0,0,c.width,c.height),d=frame.data
-    const frequency=2*Math.PI/Math.max(3,Math.min(a,b)*.045)
+    const frequency=2*Math.PI/Math.max(3,Math.min(a,b)*.045*cfg.dotSize/19)
+    const theta=(cfg.dotAngle-45)*Math.PI/180,cs=Math.cos(theta),sn=Math.sin(theta)
     for(let y=0,i=0;y<c.height;y++)for(let x=0;x<c.width;x++,i+=4){
       const tone=(d[i]*.24+d[i+1]*.67+d[i+2]*.09)/255
-      const screen=.5+.25*(Math.cos((x+y)*frequency)+Math.cos((y-x)*frequency))
+      const screen=.5+.25*(Math.cos(((x+y)*cs+(y-x)*sn)*frequency)+Math.cos(((y-x)*cs-(x+y)*sn)*frequency))
       d[i]=d[i+1]=d[i+2]=255*unit((tone-screen)*7+.5)
     }
     g.putImageData(frame,0,0)
-  }else if(p.fx!=='source')mapColors(g,p.fx)
+  }else if(!f&&p.fx!=='source')mapColors(g,p.fx)
+  if(p.stack?.length)applyGraphics(c,p.stack)
   if(p.texture)applyGraphics(c,[{kind:'fiber',amount:p.texture,alpha:100}])
   if(preview)paperPreview.set(p,{img,key,c})
   return c
@@ -277,9 +289,8 @@ function paperGuides(){
     else if(panPaper)g.stroke(paperOutline(piece,a,b).path)
     else{
       g.strokeRect(-a,-b,2*a,2*b);g.setLineDash([]);g.fillStyle='white';g.strokeStyle='#141414'
-      for(const i of [-1,0,1])for(const j of [-1,0,1])if(i||j){
-        g.fillRect(i*a-4*k,j*b-4*k,8*k,8*k);g.strokeRect(i*a-4*k,j*b-4*k,8*k,8*k)
-      }
+      g.rotate(-r);g.translate(-piece.x*w,-piece.y*h)
+      paintHandles(g,visibleHandles(piece.x*w,piece.y*h,a,b,r,w,h,k,true),k)
     }
   }
   g.restore()
@@ -297,7 +308,8 @@ function movePaper(x,y,start){
       const dx=(x-p.x)*w,dy=(y-p.y)*h,u=c*dx+t*dy,v=c*dy-t*dx
       let i=0,j=0
       if(!panPaper&&p===piece){
-        for(const m of [-1,0,1])for(const n of [-1,0,1])if((m||n)&&Math.hypot(m*a-u,n*b-v)<11*k){i=m;j=n}
+        const hit=hitHandle(visibleHandles(p.x*w,p.y*h,a,b,r,w,h,k,true),x*w,y*h,k)
+        if(hit){i=hit.i;j=hit.j}
       }
       if(!i&&!j&&!view.getContext('2d').isPointInPath(paperOutline(p,a,b).path,u,v))continue
       if(piece!==p)paperSelect(p)
