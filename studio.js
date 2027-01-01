@@ -108,13 +108,14 @@ async function buildDelivery(task){
         await append(graphicNames[fx.kind],c)
       }
     }
-    for(const [i,b] of boxes.entries())if(isShown(b))await append('부분 효과 '+(i+1),composeAsset('region',b))
+    for(const [i,b] of boxes.entries())if(isShown(b)&&b.basis!=="below")await append('부분 효과 '+(i+1),composeAsset('region',b))
     for(const [i,p] of (board?.items.slice(1)||[]).entries()){
       if(!isShown(p))continue
       const c=makeLayer(board.w,board.h);drawPicture(c,p);await append('사진 '+(i+1),c)
     }
     for(const p of pieces.filter(isShown))await append(paperTypes[p.type][0]+' '+p.id,composeAsset('paper',p),p.blend)
     for(const l of layers.filter(isShown))await append(l.name+' '+l.id,composeAsset('sticker',l))
+    for(const [i,b] of boxes.entries())if(isShown(b)&&b.basis==='below')await append('부분 효과 '+(i+1),composeAsset('region',b))
     if(!items.length)throw Error('전송할 레이어가 없습니다.')
     task.batch=items
     task.blob=task.batch[0].blob
@@ -126,20 +127,25 @@ async function buildDelivery(task){
 
 let priorVisibility=null,visibilityRows=[]
 const isShown=item=>!item?.hiddenLayer
-function drawVisible(c){
+function drawVisible(c,stopBefore=null){
   const hidden=$('hideBG').checked
-  drawRegions(c,boxes.filter(isShown),hidden)
+  drawRegions(c,boxes.filter(b=>isShown(b)&&b.basis!=="below"),hidden)
   if(!hidden)fillBoard(c)
   drawPhotos(c)
   drawPaper(c,pieces.filter(isShown))
   overlay(c,layers.filter(isShown))
+  for(const b of boxes){
+    if(b===stopBefore)break
+    if(isShown(b)&&b.basis==="below")drawRegions(c,[b],true,true)
+  }
 }
 function layerRows(){
   return [
+    ...boxes.map((b,i)=>[b,'부분 효과 '+(i+1)]).filter(([b])=>b.basis==='below').reverse(),
     ...layers.map(l=>[l,layerName(l)]).reverse(),
     ...pieces.map(p=>[p,paperTypes[p.type][0]+' · '+p.id]).reverse(),
     ...(board?.items.slice(1)||[]).map((p,i)=>[p,'사진 '+(i+1)]).reverse(),
-    ...boxes.map((b,i)=>[b,'부분 효과 '+(i+1)]).reverse(),
+    ...boxes.map((b,i)=>[b,'부분 효과 '+(i+1)]).filter(([b])=>b.basis!=='below').reverse(),
     [null,'배경 사진']
   ]
 }

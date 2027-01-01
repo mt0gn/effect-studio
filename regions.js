@@ -44,9 +44,11 @@ function boxUI(){
     $('regionText').hidden=b.border!=='label'
     for(const [key,el] of Object.entries(boxSliders))setRange(el,b[key])
   }
+  syncRegionLibrary(b)
   repaintBoxes()
 }
 function initRegions(){
+  initRegionLibrary()
   $('regionTab').onclick=()=>{
     tab('region')
     $('monoBackground').hidden=$('backgroundMode').value!=='mono'
@@ -82,7 +84,7 @@ function initRegions(){
   $('duplicateRegion').onclick=()=>{
     saveBoxes()
     const b=boxes[boxIndex]
-    boxIndex=boxes.push({...b,x:Math.min(1-b.w,b.x+.04),y:Math.min(1-b.h,b.y+.04)})-1
+    boxIndex=boxes.push({...structuredClone(b),x:Math.min(1-b.w,b.x+.04),y:Math.min(1-b.h,b.y+.04)})-1
     drawing=false;boxUI()
   }
   $('deleteRegion').onclick=()=>{saveBoxes();boxes.splice(boxIndex,1);boxIndex=Math.max(0,boxIndex-1);boxUI()}
@@ -220,7 +222,7 @@ function mapColors(ctx,mode,b){
   }
   ctx.putImageData(frame,0,0)
 }
-function drawRegions(canvas,subset=boxes,skipBG=false){
+function drawRegions(canvas,subset=boxes,skipBG=false,merged=false){
   if(original)return
   const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height,s=Math.min(w,h)
   const bg=$('backgroundMode').value
@@ -232,14 +234,13 @@ function drawRegions(canvas,subset=boxes,skipBG=false){
     if(!b.w||!b.h)continue
     const x=Math.round(b.x*w),y=Math.round(b.y*h)
     const W=Math.max(1,Math.round(b.w*w)),H=Math.max(1,Math.round(b.h*h))
-    if(b.pathList){drawBrushArea(g,b,W,H,canvas===view);continue}
+    const input=merged?canvas:regionInput(b,w,h,canvas===view)
+    if(b.pathList){drawBrushArea(g,b,W,H,canvas===view,input);continue}
     const patch=makeLayer(W,H),p=patch.getContext('2d')
     const z=b.zoom/100
-    if(z===1)p.drawImage(photo,-x,-y,w,h)
-    else p.drawImage(photo,(b.x+b.w*(1-1/z)/2)*photo.width,(b.y+b.h*(1-1/z)/2)*photo.height,b.w*photo.width/z,b.h*photo.height/z,0,0,W,H)
-    mapColors(p,b.mode,b)
-    if(['press','mono'].includes(b.mode))renderPrint(p,b.mode,b,s,x,y)
-    if(b.mode==='grain')grainBlur(p,b,s)
+    if(z===1)p.drawImage(input,-x,-y,w,h)
+    else p.drawImage(input,(b.x+b.w*(1-1/z)/2)*input.width,(b.y+b.h*(1-1/z)/2)*input.height,b.w*input.width/z,b.h*input.height/z,0,0,W,H)
+    regionFilter(p,b,s,x,y)
     if(b.feather)featherPatch(p,b)
     g.save();g.globalAlpha=b.mix/100
     if(b.circle){
@@ -327,21 +328,19 @@ function applyColorStroke(ctx,stroke){
   ctx.lineTo(x*w+.01,y*h);ctx.stroke()
   ctx.restore()
 }
-function drawBrushArea(g,b,w,h,preview){
+function drawBrushArea(g,b,w,h,preview,input){
   if(!b.pathList.length)return
   let cache=preview&&colorCache.get(b)
   if(!cache||cache.photo!==photo||cache.mask.width!==w||cache.mask.height!==h){
     cache={photo,mask:makeLayer(w,h),done:0}
     if(preview)colorCache.set(b,cache)
   }
-  const key=[b.mode,b.dark,b.light,b.zoom,b.wave,...Object.keys({...grainDefaults,...printDefaults}).map(k=>b[k])].join()
-  if(cache.key!==key){
+  const key=[JSON.stringify([b.stack,b.params,b.adjustments,b.basis]),b.mode,b.dark,b.light,b.zoom,b.wave,...Object.keys({...grainDefaults,...printDefaults}).map(k=>b[k])].join()
+  if(cache.key!==key||input!==photo){
     const source=makeLayer(w,h),p=source.getContext('2d')
     const z=b.zoom/100
-    p.drawImage(photo,(1-z)*w/2,(1-z)*h/2,w*z,h*z)
-    mapColors(p,b.mode,b)
-    if(['press','mono'].includes(b.mode))renderPrint(p,b.mode,b,Math.min(w,h))
-    if(b.mode==='grain')grainBlur(p,b,Math.min(w,h))
+    p.drawImage(input,(1-z)*w/2,(1-z)*h/2,w*z,h*z)
+    regionFilter(p,b,Math.min(w,h))
     cache.key=key;cache.source=source
   }
   const mask=cache.mask.getContext('2d')

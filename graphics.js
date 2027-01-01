@@ -1,5 +1,8 @@
 const graphics=[],graphicNames={riso:'리소그래프',plate:'인쇄판 어긋남',split:'RGB 분리',poster:'포스터라이즈',binary:'흑백 실루엣',copy:'복사기',bleed:'잉크 번짐',fiber:'종이 섬유',dust:'먼지',scratch:'스크래치',duo:'듀오톤',gradient:'그라데이션 맵'}
 let graphicIndex=0
+function graphicDefaults(kind){
+  return {kind,amount:48,alpha:100,low:'#132175',mid:'#ff365a',high:'#ffe9a7'}
+}
 function makeGraphicEditor(prefix,anchor,target){
   const local=!!prefix
   let index=0
@@ -8,7 +11,7 @@ function makeGraphicEditor(prefix,anchor,target){
     return local?target()?.stack||[]:graphics
   }
   function commit(items){
-    if(local){if(prefix==='paper')paperSave();target().stack=items}
+    if(local){if(prefix==='paper')paperSave();if(prefix==='part')saveBoxes();target().stack=items}
     else graphics.splice(0,graphics.length,...items)
     graphicUI();schedule()
   }
@@ -23,13 +26,13 @@ function makeGraphicEditor(prefix,anchor,target){
   <div id=gRanges></div></div></details>`
   if(local){
     for(const el of panel.querySelectorAll('[id]'))el.id=prefix+el.id
-    panel.querySelector('p').textContent='선택한 사진에만 위에서 아래 순서로 적용합니다.'
+    panel.querySelector('p').textContent=prefix==='part'?'이 영역 안에만 순서대로 적용합니다.':'선택한 사진에만 위에서 아래 순서로 적용합니다.'
   }
   anchor.after(panel)
   for(const [k,v] of Object.entries(graphicNames))get('graphicType').add(new Option(v,k))
   get('gAdd').onclick=()=>{
     const items=stack().slice()
-    items.push({kind:get('graphicType').value,amount:48,alpha:100,low:'#132175',mid:'#ff365a',high:'#ffe9a7'})
+    items.push(graphicDefaults(get('graphicType').value))
     index=items.length-1;if(!local)get('backgroundMode').value='effect';commit(items)
   }
   get('gList').onchange=()=>{index=+get('gList').value;graphicUI()}

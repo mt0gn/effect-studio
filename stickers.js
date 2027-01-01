@@ -154,7 +154,7 @@ function overlay(canvas,subset=layers){
     }
     g.restore()
   }
-  if(canvas===view&&editing===true&&current&&isShown(current))drawHandles(g,current)
+
 }
 function moveSticker(u,v,start,shift){
   if(start){

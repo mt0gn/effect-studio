@@ -45,6 +45,7 @@ function tab(on){
   document.querySelector('aside').scrollTop=0
   if(innerWidth<=780)document.querySelector('aside').scrollIntoView()
   if(original)schedule();else paint()
+  if(on==="region")syncRegionLibrary(boxes[boxIndex])
 }
 $('fxTab').onclick=()=>tab(false)
 $('stTab').onclick=()=>tab(true)
@@ -188,6 +189,7 @@ function paint(){
   syncVisibility()
   if(original){fillBoard(view);return}
   drawVisible(view)
+  if(editing===true&&current&&isShown(current))drawHandles(view.getContext("2d"),current)
   if(isShown(piece))paperGuides()
   if(isShown(boxes[boxIndex]))regionGuides()
   if(!$('hideBG').checked)guides()

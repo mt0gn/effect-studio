@@ -32,6 +32,13 @@ function drawPicture(c,p){
  g.drawImage(img,-p.w/2,-p.h/2,p.w,p.h);g.restore()
 }
 function buildBackground(){
+ const p=board.items[0]
+ if(p.x===board.w/2&&p.y===board.h/2&&p.w===board.w&&p.h===board.h&&
+    p.img.width===board.w&&p.img.height===board.h&&!p.angle&&!p.flipX&&!p.flipY&&p.fx===-1&&!p.stack?.length){
+   photo=p.img
+   $('info').textContent=board.w+' × '+board.h+' px'
+   return
+ }
  const c=makeLayer(board.w,board.h)
 
  drawPicture(c,board.items[0])
