@@ -32,23 +32,25 @@ function composeAsset(kind,item,crop=false){
   original=false
   try{
     const c=makeLayer(photo.naturalWidth,photo.naturalHeight)
-    if(kind==='paper')drawPaper(c,[item||piece])
+    if(kind==='photo')drawPicture(c,item||board.items[photoIndex])
+    else if(kind==='paper')drawPaper(c,[item||piece])
     else if(kind==='sticker')overlay(c,[item||current])
     else if(kind==='region')drawRegions(c,[item||boxes[boxIndex]],true)
     else{
       const hidden=$('hideBG').checked
-      if(!hidden||kind==='effect'||kind==='graphic'){
+      if(!hidden||kind!=='full'){
         filter(c,Infinity,effects[active],inputs.map(el=>+el.value))
         if(kind==='graphic')applyGraphics(c,[item])
         else if(kind!=='effect')applyGraphics(c)
       }
-      if(kind==='full'){drawRegions(c,boxes,hidden);fillBoard(c);drawPhotos(c);drawPaper(c);overlay(c)}
+      if(kind==='background'){drawRegions(c,[]);fillBoard(c)}
+      if(kind==='full')drawVisible(c)
     }
     return crop?trimAsset(c):c
   }finally{original=was}
 }
 function selectedAssets(){
-  return [['paper','종이 조각',piece],['sticker','스티커',current],['region','부분 효과',boxes[boxIndex]]].filter(a=>a[2])
+  return [['background','배경 사진',photo],['photo','추가 사진',photoIndex?board?.items[photoIndex]:null],['paper','종이 조각',piece],['sticker','스티커',current],['region','부분 효과',boxes[boxIndex]]].filter(a=>a[2])
 }
 function assetPreview(){
   const key=$('assetKind').value
@@ -63,13 +65,13 @@ function assetPreview(){
 }
 function initStudio(){
   for(const b of document.querySelectorAll('.studio .close'))b.onclick=()=>{b.closest('dialog').close()}
-  $('hideBG').onchange=refresh
+  initVisibility()
   $('assetBtn').onclick=()=>{
     if(!photo)return
-    const choices=selectedAssets().map(([k,label])=>new Option('선택한 '+label,k))
-    $('assetKind').replaceChildren(...choices,new Option('전체 편집본','full'))
-    const key=editing===true?'sticker':editing==='region'?'region':editing==='paper'?'paper':'full'
-    if(choices.some(o=>o.value===key))$('assetKind').value=key
+    const choices=selectedAssets().map(([k,label])=>new Option(k==='background'?'배경만 · 효과 포함':'선택한 '+label,k))
+    $('assetKind').replaceChildren(...choices,new Option('전체 편집본 · 보이는 항목','full'))
+    const key=editing==='photo'?(photoIndex?'photo':'background'):editing===true?'sticker':editing==='region'?'region':editing==='paper'?'paper':'full'
+    $('assetKind').value=choices.some(o=>o.value===key)?key:'full'
     $('assetDialog').showModal();assetPreview()
   }
   $('assetKind').onchange=$('assetSize').onchange=assetPreview
@@ -106,17 +108,83 @@ async function buildDelivery(task){
         await append(graphicNames[fx.kind],c)
       }
     }
-    for(const [i,b] of boxes.entries())await append('부분 효과 '+(i+1),composeAsset('region',b))
+    for(const [i,b] of boxes.entries())if(isShown(b))await append('부분 효과 '+(i+1),composeAsset('region',b))
     for(const [i,p] of (board?.items.slice(1)||[]).entries()){
+      if(!isShown(p))continue
       const c=makeLayer(board.w,board.h);drawPicture(c,p);await append('사진 '+(i+1),c)
     }
-    for(const p of pieces)await append(paperTypes[p.type][0]+' '+p.id,composeAsset('paper',p),p.blend)
-    for(const l of layers)await append(l.name+' '+l.id,composeAsset('sticker',l))
+    for(const p of pieces.filter(isShown))await append(paperTypes[p.type][0]+' '+p.id,composeAsset('paper',p),p.blend)
+    for(const l of layers.filter(isShown))await append(l.name+' '+l.id,composeAsset('sticker',l))
     if(!items.length)throw Error('전송할 레이어가 없습니다.')
     task.batch=items
     task.blob=task.batch[0].blob
   }else{
     task.project=packProject()
     task.blob=await pngBlob(resultCanvas())
+  }
+}
+
+let priorVisibility=null,visibilityRows=[]
+const isShown=item=>!item?.hiddenLayer
+function drawVisible(c){
+  const hidden=$('hideBG').checked
+  drawRegions(c,boxes.filter(isShown),hidden)
+  if(!hidden)fillBoard(c)
+  drawPhotos(c)
+  drawPaper(c,pieces.filter(isShown))
+  overlay(c,layers.filter(isShown))
+}
+function layerRows(){
+  return [
+    ...layers.map(l=>[l,layerName(l)]).reverse(),
+    ...pieces.map(p=>[p,paperTypes[p.type][0]+' · '+p.id]).reverse(),
+    ...(board?.items.slice(1)||[]).map((p,i)=>[p,'사진 '+(i+1)]).reverse(),
+    ...boxes.map((b,i)=>[b,'부분 효과 '+(i+1)]).reverse(),
+    [null,'배경 사진']
+  ]
+}
+function layerVisible(item){return item?isShown(item):!$('hideBG').checked}
+function showLayer(item,on){
+  if(!item)$('hideBG').checked=!on
+  else if(on)delete item.hiddenLayer
+  else item.hiddenLayer=true
+}
+function syncVisibility(){
+  const rows=layerRows()
+  const count=rows.filter(([item])=>layerVisible(item)).length
+  $('visibilityTitle').textContent='레이어 보기 · '+count+' / '+rows.length
+  $('restoreView').disabled=!priorVisibility
+  if(rows.length!==visibilityRows.length||rows.some(([item,name],i)=>item!==visibilityRows[i][0]||name!==visibilityRows[i][1])){
+    visibilityRows=rows
+    $('visibilityRows').replaceChildren(...rows.map(([item,name])=>{
+      const row=document.createElement('div'),label=document.createElement('label')
+      const check=document.createElement('input'),text=document.createElement('span'),solo=document.createElement('button')
+      check.type='checkbox';text.textContent=name;text.title=name
+      check.onchange=()=>{showLayer(item,check.checked);refresh()}
+      solo.textContent='단독 보기';solo.setAttribute('aria-label',name+' 단독 보기')
+      solo.onclick=()=>{
+        if(!priorVisibility)priorVisibility=new Map(rows.map(([p])=>[p,layerVisible(p)]))
+        for(const [p] of rows)showLayer(p,p===item)
+        refresh()
+      }
+      label.append(check,text);row.append(label,solo)
+      return row
+    }))
+  }
+  rows.forEach(([item],i)=>{
+    const row=$('visibilityRows').children[i],on=layerVisible(item)
+    row.querySelector('input').checked=on
+    row.querySelector('button').setAttribute('aria-pressed',count===1&&on)
+  })
+}
+function initVisibility(){
+  $('hideBG').onchange=refresh
+  $('showEvery').onclick=()=>{
+    for(const [p] of layerRows())showLayer(p,true)
+    priorVisibility=null;refresh()
+  }
+  $('restoreView').onclick=()=>{
+    for(const [p] of layerRows())if(priorVisibility?.has(p))showLayer(p,priorVisibility.get(p))
+    priorVisibility=null;refresh()
   }
 }

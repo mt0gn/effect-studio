@@ -40,13 +40,13 @@ function buildBackground(){
  $('info').textContent=c.width+' × '+c.height+' px'
 }
 function fillBoard(c){
- if(!board||board.clear||$('hideBG').checked&&!original)return
+ if(!board||board.clear)return
  const g=c.getContext('2d')
  g.save();g.globalCompositeOperation='destination-over';g.fillStyle=board.color
  g.fillRect(0,0,c.width,c.height);g.restore()
 }
 function drawPhotos(c){
- if(board&&!original)for(const p of board.items.slice(1))drawPicture(c,p)
+ if(board&&!original)for(const p of board.items.slice(1).filter(isShown))drawPicture(c,p)
 }
 function photoUI(){
  if(!photo)return

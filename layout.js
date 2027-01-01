@@ -3,7 +3,7 @@ let primaryItem,layoutDrag,guideLines=[],layoutKey=''
 const isPart=()=>editing==='region'
 const primary=()=>isPart()?boxes[boxIndex]:current
 const candidates=()=>isPart()?boxes.filter(b=>!b.pathList):layers
-const selection=()=>[primary(),...extraItems].filter(l=>l&&!l.pathList)
+const selection=()=>[primary(),...extraItems].filter(l=>l&&isShown(l)&&!l.pathList)
 const rememberLayout=()=>isPart()?saveBoxes():snapshot()
 function initLayout(){
   const panel=document.createElement('details')
@@ -242,6 +242,7 @@ function drawLayout(){
   c.save()
   c.lineWidth=scale;c.strokeStyle='#5fffc6';c.setLineDash([4*scale,3*scale])
   for(const l of extraItems){
+    if(!isShown(l))continue
     const g=geometry(l)
     c.strokeRect((g.x-g.w/2)*w,(g.y-g.h/2)*h,g.w*w,g.h*h)
   }

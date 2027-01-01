@@ -185,13 +185,14 @@ function paint(){
   view.width=base.width;view.height=base.height
   view.classList.toggle('transparent',$('hideBG').checked||original===false&&photo?.hasAlpha)
   if(original||!$('hideBG').checked)view.getContext('2d').drawImage(base,0,0)
-  drawRegions(view,boxes,$('hideBG').checked)
-  fillBoard(view);drawPhotos(view);drawPaper(view)
-  overlay(view)
-  paperGuides()
-  regionGuides()
-  guides()
-  drawLayout();picGuide()
+  syncVisibility()
+  if(original){fillBoard(view);return}
+  drawVisible(view)
+  if(isShown(piece))paperGuides()
+  if(isShown(boxes[boxIndex]))regionGuides()
+  if(!$('hideBG').checked)guides()
+  if(isShown(primary()))drawLayout()
+  if(photoIndex?isShown(board?.items[photoIndex]):!$('hideBG').checked)picGuide()
 }
 function render(){
   if(!photo)return
@@ -219,7 +220,7 @@ async function loadPhoto(file){
       b.w=d/img.width;b.h=d/img.height
       b.x=Math.min(1-b.w,b.x);b.y=Math.min(1-b.h,b.y)
     }
-    img.hasAlpha=file?.type==='image/png';board=null;photoIndex=0;photo=img;photoUI();setupHeat(effects[active],false)
+    img.hasAlpha=file?.type==='image/png';priorVisibility=null;board=null;photoIndex=0;photo=img;photoUI();setupHeat(effects[active],false)
     $('status').textContent=file?file.name.slice(0,20):'샘플 사진'
     projectPhotoUI()
     original=false;render()
@@ -239,6 +240,8 @@ $('reset').onclick=()=>select(active,true)
 let heatDragging=false
 view.onpointerdown=e=>{
   if(!e.isPrimary)return
+  if(editing==='photo'&&(photoIndex?!isShown(board.items[photoIndex]):$('hideBG').checked))return
+  if(!editing&&effects[active].lut&&$('hideBG').checked)return
   heatDragging=!!effects[active].lut&&!editing&&!original
   view.setPointerCapture(e.pointerId);move(e,true)
 }

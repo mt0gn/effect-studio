@@ -122,6 +122,7 @@ function initRegions(){
 function moveRegion(x,y,start,shift){
   const target=boxes[boxIndex]
   if(target?.pathList&&!drawing){
+    if(!isShown(target))return
     if(start){
       saveBoxes()
       gesture={stroke:{erase:erasing,size:+colorSize.value,soft:+colorSoft.value,pts:[]}}
@@ -140,11 +141,11 @@ function moveRegion(x,y,start,shift){
       saveBoxes()
       boxIndex=boxes.push(newBox(x,y,0,0))-1
       gesture={x,y,create:true}
-    }else if(!shift&&b&&Math.abs(Math.abs(x-b.x-b.w/2)-b.w/2)<dx&&Math.abs(Math.abs(y-b.y-b.h/2)-b.h/2)<dy){
+    }else if(!shift&&b&&isShown(b)&&Math.abs(Math.abs(x-b.x-b.w/2)-b.w/2)<dx&&Math.abs(Math.abs(y-b.y-b.h/2)-b.h/2)<dy){
       saveBoxes()
       gesture={x:x<b.x+b.w/2?b.x+b.w:b.x,y:y<b.y+b.h/2?b.y+b.h:b.y}
     }else{
-      const i=boxes.findLastIndex(r=>!r.pathList&&(r.circle?Math.hypot((x-r.x)/r.w-.5,(y-r.y)/r.h-.5)<=.5:x>=r.x&&y>=r.y&&x<=r.x+r.w&&y<=r.y+r.h))
+      const i=boxes.findLastIndex(r=>isShown(r)&&!r.pathList&&(r.circle?Math.hypot((x-r.x)/r.w-.5,(y-r.y)/r.h-.5)<=.5:x>=r.x&&y>=r.y&&x<=r.x+r.w&&y<=r.y+r.h))
       if(i<0)return
       if(shift){toggleItem(boxes[i]);return}
       saveBoxes()
@@ -287,7 +288,7 @@ function setEraser(value){
 }
 function showColorCursor(x,y){
   const el=$('colorCursor')
-  el.hidden=original||editing!=='region'||drawing||!boxes[boxIndex]?.pathList
+  el.hidden=!isShown(boxes[boxIndex])||original||editing!=='region'||drawing||!boxes[boxIndex]?.pathList
   if(el.hidden)return
   const b=view.getBoundingClientRect(),s=$('stage').getBoundingClientRect()
   el.style.left=b.left-s.left+x*b.width+'px'

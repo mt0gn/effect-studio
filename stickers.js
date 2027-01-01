@@ -154,17 +154,17 @@ function overlay(canvas,subset=layers){
     }
     g.restore()
   }
-  if(canvas===view&&editing===true&&current)drawHandles(g,current)
+  if(canvas===view&&editing===true&&current&&isShown(current))drawHandles(g,current)
 }
 function moveSticker(u,v,start,shift){
   if(start){
     const w=view.width,h=view.height,pad=10*w/view.clientWidth
-    if(editing===true&&current){
+    if(editing===true&&current&&isShown(current)){
       const handle=handleAt(u,v)
       if(handle){drag={handle,saved:false};return}
     }
     const hits=[]
-    for(const l of [...layers].reverse()){
+    for(const l of [...layers].reverse().filter(isShown)){
       const {a,b,r,s}=bounds(l,w,h)
       const dx=(u-l.x)*w,dy=(v-l.y)*h
       const X=dx*Math.cos(r)+dy*Math.sin(r),Y=dy*Math.cos(r)-dx*Math.sin(r)

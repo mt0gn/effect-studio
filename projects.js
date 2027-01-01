@@ -53,7 +53,7 @@ function restoreState(snap){
   const s=JSON.parse(snap.data),ui=snap.ui||{}
   restoring=true
   try{
-    cancelAnimationFrame(pending);original=false
+    priorVisibility=null;cancelAnimationFrame(pending);original=false
     const next=assets.get(s.photo),changed=photo!==next
     photo=next;restoreBoard(s.board,ui.photoIndex);$('status').textContent=s.name
     if(changed)projectPhotoUI()

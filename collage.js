@@ -296,6 +296,7 @@ function paperGuides(){
   g.restore()
 }
 function movePaper(x,y,start){
+  if(piece&&!isShown(piece)&&(maskTool||panPaper)&&!freeDrawing)return
   if(piece&&maskTool&&!freeDrawing)return maskPoint(x,y,start)
   const w=view.width,h=view.height,k=w/view.clientWidth
   if(start){
@@ -303,7 +304,7 @@ function movePaper(x,y,start){
     if(freeDrawing){paperDrag={points:[[x,y]]};return}
     const hits=panPaper?[piece]:[piece,...pieces.slice().reverse().filter(p=>p!==piece)]
     for(const p of hits){
-      if(!p)return
+      if(!p||!isShown(p))continue
       const {a,b,r,mx,my}=paperBounds(p,w,h),c=Math.cos(r),t=Math.sin(r)
       const dx=(x-p.x)*w,dy=(y-p.y)*h,u=c*dx+t*dy,v=c*dy-t*dx
       let i=0,j=0

@@ -86,7 +86,7 @@ function setupHeat(f,keep){
 }
 function cursorAt(x,y){
   const el=$('cursor')
-  el.hidden=!mode||original||editing||!effects[active].lut
+  el.hidden=$('hideBG').checked||!mode||original||editing||!effects[active].lut
   if(el.hidden)return
   const b=view.getBoundingClientRect(),stage=$('stage').getBoundingClientRect()
   el.style.left=b.left-stage.left+x*b.width+'px'
